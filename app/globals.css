@@ -294,3 +294,40 @@ table.keyin .grid-input { width: 108px; min-width: 0; }
   .pbi-matrix tfoot td:first-child { }
   .pbi-header h1 { font-size: 17px; }
 }
+
+/* ---- Ride report (Power BI style) ---- */
+.pbi-years a.edit { background: #257de0; border-color: #257de0; color: #fff; }
+.pbi-years { flex-wrap: wrap; }
+.pbi-note { background: #fff; border-left: 3px solid #f2c811; padding: 8px 12px; font-size: 12.5px; border-radius: 2px; }
+.pbi-chip { font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 2px; white-space: nowrap; align-self: flex-start; }
+.pbi-chip.good { background: #dff6dd; color: #0b6a0b; }
+.pbi-chip.warn { background: #fff4ce; color: #7a5a00; }
+.pbi-grid.g-scope { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); }
+@media (max-width: 1100px) { .pbi-grid.g-scope { grid-template-columns: 1fr; } }
+.pbi-monthly td, .pbi-monthly th { white-space: nowrap; cursor: default !important; }
+.pbi-monthly .stk { position: sticky; left: 0; background: #fff; z-index: 1; min-width: 170px; box-shadow: 1px 0 0 #edebe9; }
+.pbi-monthly th.rpt { color: #257de0; }
+.pbi-monthly tr.sub td { border-top: 1px solid #c8c6c4; font-weight: 600; }
+.pbi-monthly td.future { color: #a19f9d; }
+.pbi-monthly td.tot { font-weight: 700; background: #faf9f8; }
+.pbi-scope { display: flex; flex-direction: column; }
+.pbi-scope details { border-bottom: 1px solid #edebe9; }
+.pbi-scope summary { list-style: none; display: grid; grid-template-columns: 28px 1fr 170px; gap: 10px; align-items: center; padding: 8px 4px; cursor: pointer; }
+.pbi-scope summary::-webkit-details-marker { display: none; }
+.pbi-scope summary:hover { background: #f3f2f1; }
+.pbi-scope .no { color: #8a8886; font-size: 12px; text-align: right; }
+.pbi-scope .desc b { display: block; font-weight: 600; font-size: 13px; }
+.pbi-scope .desc small { color: #605e5c; font-size: 11.5px; }
+.pbi-scope .amt { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; font-size: 13px; text-align: right; }
+.pbi-scope .bar { height: 10px; background: #f3f2f1; border-radius: 1px; overflow: hidden; }
+.pbi-scope .bar span { display: block; height: 100%; background: #257de0; }
+.pbi-scope details p { margin: 0 0 10px 38px; padding: 8px 10px; background: #faf9f8; border-left: 2px solid #c8c6c4; white-space: pre-line; font-size: 12.5px; color: #3b3a39; }
+@media (max-width: 620px) { .pbi-scope summary { grid-template-columns: 22px 1fr 96px; } .pbi-scope .bar { display: none; } }
+.pbi-comments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+@media (max-width: 760px) { .pbi-comments { grid-template-columns: 1fr; } }
+.pbi-comments label { display: grid; grid-template-columns: 38px 1fr; gap: 8px; align-items: start; font-size: 12.5px; font-weight: 600; color: #605e5c; }
+.pbi-comments label span { padding-top: 7px; }
+.pbi-comments label.has span { color: #257de0; }
+.pbi-comments textarea { font-size: 12.5px; border-radius: 2px; border-color: #c8c6c4; min-height: 0; }
+.pbi-comments label.has textarea { background: #fbfdff; border-color: #9dc8f7; }
+.pbi-comments textarea { font-weight: 400; color: #252423; }

@@ -87,7 +87,7 @@ function Tooltip({ tip }: { tip: Tip }) {
   );
 }
 
-function Visual({ title, sub, children, className = "", actions }: { title: string; sub?: string; children: React.ReactNode; className?: string; actions?: React.ReactNode }) {
+export function Visual({ title, sub, children, className = "", actions }: { title: string; sub?: string; children: React.ReactNode; className?: string; actions?: React.ReactNode }) {
   return (
     <section className={`pbi-visual ${className}`}>
       <header>
@@ -102,7 +102,7 @@ function Visual({ title, sub, children, className = "", actions }: { title: stri
   );
 }
 
-function Legend({ items }: { items: ([string, string] | [string, string, "box" | "line"])[] }) {
+export function Legend({ items }: { items: ([string, string] | [string, string, "box" | "line"])[] }) {
   return (
     <div className="pbi-legend">
       {items.map(([label, color, kind]) => (
@@ -117,7 +117,7 @@ function Legend({ items }: { items: ([string, string] | [string, string, "box" |
 
 /* ------------------------------------------------------- clustered column */
 
-function ColumnChart({ budget, actual, rpt, onPick }: { budget: number[]; actual: (number | null)[]; rpt: number; onPick?: (m: number) => void }) {
+export function ColumnChart({ budget, actual, rpt, onPick }: { budget: number[]; actual: (number | null)[]; rpt: number; onPick?: (m: number) => void }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -192,7 +192,7 @@ function ColumnChart({ budget, actual, rpt, onPick }: { budget: number[]; actual
 
 /* -------------------------------------------------------- cumulative line */
 
-function CumulativeChart({ budget, actual, rpt }: { budget: number[]; actual: (number | null)[]; rpt: number }) {
+export function CumulativeChart({ budget, actual, rpt }: { budget: number[]; actual: (number | null)[]; rpt: number }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -307,7 +307,7 @@ function RideBars({ rows, selected, onToggle }: { rows: Row[]; selected: Set<str
 
 /* ---------------------------------------------------------------- donut */
 
-function Donut({
+export function Donut({
   data,
   center,
   centerSub,
