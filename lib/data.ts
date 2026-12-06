@@ -1,8 +1,8 @@
 import { q } from "./db";
 import { currentYear } from "./format";
 import { REVENUE_METRICS } from "./constants";
-
-export type Status = "Over budget" | "Above plan" | "On track" | "No budget" | "–";
+import { derive, statusOf, type Status } from "./calc";
+export { derive, statusOf, type Status };
 
 export type LineRow = {
   id: number;
@@ -29,31 +29,6 @@ export type LineRow = {
 };
 
 export type FiscalYear = { year: number; report_month: number; budget_status: string; note: string };
-
-const sum = (a: (number | null)[]) => a.reduce<number>((s, v) => s + (v ?? 0), 0);
-
-/** Same rules as the Excel tracker. */
-export function statusOf(fyBudget: number, ytdPlan: number, ytdActual: number): Status {
-  if (fyBudget === 0) return ytdActual === 0 ? "–" : "No budget";
-  if (ytdActual > fyBudget) return "Over budget";
-  if (ytdActual > ytdPlan) return "Above plan";
-  return "On track";
-}
-
-export function derive(budget: number[], actual: (number | null)[], rpt: number) {
-  const fyBudget = sum(budget);
-  const ytdPlan = sum(budget.slice(0, rpt));
-  const ytdActual = sum(actual.slice(0, rpt));
-  return {
-    fyBudget,
-    ytdPlan,
-    ytdActual,
-    fyActual: sum(actual),
-    balance: fyBudget - ytdActual,
-    util: fyBudget ? ytdActual / fyBudget : null,
-    status: statusOf(fyBudget, ytdPlan, ytdActual),
-  };
-}
 
 export async function getFiscalYear(year: number): Promise<FiscalYear | null> {
   const r = await q<FiscalYear>(`SELECT year, report_month, budget_status, note FROM fiscal_years WHERE year=$1`, [year]);
