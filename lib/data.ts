@@ -1,5 +1,6 @@
 import { q } from "./db";
 import { currentYear } from "./format";
+import { REVENUE_METRICS } from "./constants";
 
 export type Status = "Over budget" | "Above plan" | "On track" | "No budget" | "–";
 
@@ -167,12 +168,7 @@ export async function getCommentary(lineId: number, year: number): Promise<strin
   return out;
 }
 
-export const REVENUE_METRICS: [string, string][] = [
-  ["overall_pp", "Overall PP"],
-  ["overall_actual", "Overall Actual"],
-  ["gswra_pp", "GSW R&A PP"],
-  ["gswra_actual", "GSW R&A Actual"],
-];
+export { REVENUE_METRICS };
 
 export async function getRevenue(year: number) {
   const rows = await q<{ month: number; metric: string; amount: number | null }>(

@@ -123,6 +123,8 @@ export function ensureSchema(): Promise<void> {
         await client.query("SELECT pg_advisory_xact_lock(724519)");
         await client.query(SCHEMA_SQL);
         await client.query("COMMIT");
+        const { applySeeds } = await import("./seed");
+        await applySeeds(client);
       } catch (e) {
         await client.query("ROLLBACK").catch(() => {});
         throw e;
