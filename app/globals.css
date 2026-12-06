@@ -331,3 +331,39 @@ table.keyin .grid-input { width: 108px; min-width: 0; }
 .pbi-comments textarea { font-size: 12.5px; border-radius: 2px; border-color: #c8c6c4; min-height: 0; }
 .pbi-comments label.has textarea { background: #fbfdff; border-color: #9dc8f7; }
 .pbi-comments textarea { font-weight: 400; color: #252423; }
+
+/* ---- Commentary view / edit ---- */
+.cm-list { display: flex; flex-direction: column; gap: 10px; }
+.cm-item { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start; padding: 12px; border: 1px solid #edebe9; border-left: 3px solid #257de0; border-radius: 4px; background: #fff; }
+.cm-item.editing { border-left-color: #f2c811; background: #fffdf3; grid-template-columns: 64px 1fr; }
+.cm-month { text-align: center; background: #f3f2f1; border-radius: 4px; padding: 6px 4px; line-height: 1.1; }
+.cm-month b { display: block; font-size: 16px; color: #252423; }
+.cm-month span { font-size: 11px; color: #8a8886; }
+.cm-body { min-width: 0; }
+.cm-text { font-size: 14px; line-height: 1.55; color: #252423; overflow-wrap: anywhere; position: relative; }
+.cm-text.clamped { max-height: 15.5em; overflow: hidden; }
+.cm-text.clamped::after { content: ""; position: absolute; left: 0; right: 0; bottom: 30px; height: 48px; background: linear-gradient(rgba(255,255,255,0), #fff); }
+.cm-more { position: absolute; bottom: 0; left: 0; border: 0; background: #fff; color: #257de0; padding: 4px 0; font-weight: 600; font-size: 13px; }
+.cm-head { font-weight: 700; margin-top: 6px; color: #252423; }
+.cm-head:first-child { margin-top: 0; }
+.cm-bullet { position: relative; padding-left: 16px; }
+.cm-bullet::before { content: ""; position: absolute; left: 4px; top: .7em; width: 5px; height: 5px; border-radius: 50%; background: #8a8886; }
+.cm-gap { height: 6px; }
+.cm-tag { display: inline-block; font-size: 11.5px; font-weight: 600; background: #deecf9; color: #1b4f8a; padding: 0 6px; border-radius: 2px; margin-right: 4px; white-space: nowrap; }
+.cm-rm { color: #a4262c; font-weight: 700; white-space: nowrap; }
+.cm-edit { border: 1px solid #c8c6c4; background: #fff; font-size: 12.5px; padding: 5px 10px; border-radius: 2px; }
+.cm-item textarea { width: 100%; font-size: 13.5px; line-height: 1.5; border-radius: 2px; border-color: #c8c6c4; font-weight: 400; }
+.cm-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.danger-link { color: #a4262c !important; }
+.cm-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #c8c6c4; font-size: 12.5px; color: #605e5c; }
+.cm-add button { border: 1px dashed #8a8886; background: #fff; padding: 4px 10px; font-size: 12.5px; border-radius: 2px; font-weight: 600; }
+.cm-add button:hover:not(:disabled) { border-style: solid; background: #f3f2f1; }
+@media (max-width: 620px) {
+  .cm-item { grid-template-columns: 1fr auto; gap: 8px; padding: 10px; }
+  .cm-item .cm-month { grid-column: 1; text-align: left; background: none; padding: 0; display: flex; gap: 6px; align-items: baseline; }
+  .cm-item .cm-body { grid-column: 1 / -1; grid-row: 2; }
+  .cm-item .cm-edit { grid-column: 2; grid-row: 1; }
+  .cm-item.editing { grid-template-columns: 1fr; }
+  .cm-text { font-size: 14.5px; }
+}
+.cm-numbered { margin-top: 6px; }

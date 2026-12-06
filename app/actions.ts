@@ -318,3 +318,19 @@ export async function deleteYear(_: FormState, fd: FormData): Promise<FormState>
   });
   return done(`All ${year} data deleted.`);
 }
+
+/** Saves one month's commentary (used by the view/edit panel on the ride page). Empty text deletes it. */
+export async function saveCommentMonth(lineId: number, year: number, month: number, text: string): Promise<FormState> {
+  await requireAuth();
+  if (!Number.isInteger(lineId) || !Number.isInteger(year) || month < 1 || month > 12) return { error: "Invalid month." };
+  const t = String(text ?? "").slice(0, 8000);
+  if (t.trim())
+    await q(
+      `INSERT INTO commentary (line_id, year, month, text) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (line_id, year, month) DO UPDATE SET text = EXCLUDED.text`,
+      [lineId, year, month, t],
+    );
+  else await q(`DELETE FROM commentary WHERE line_id=$1 AND year=$2 AND month=$3`, [lineId, year, month]);
+  revalidatePath(`/rides`, "layout");
+  return { ok: "Saved." };
+}
