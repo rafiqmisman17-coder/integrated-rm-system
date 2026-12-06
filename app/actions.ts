@@ -4,18 +4,33 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { q, tx } from "@/lib/db";
 import { checkPassword, endSession, passwordConfigured, requireAuth, startSession } from "@/lib/auth";
-import { STATUSES } from "@/lib/constants";
-import { parseAmount, parseDate, parseTable } from "@/lib/parse";
-import { loadDemoData, removeDemoData } from "@/lib/demo";
+import { parseAmount } from "@/lib/parse";
+import { REVENUE_METRICS } from "@/lib/data";
+import type { ParsedWorkbook } from "@/lib/workbook";
 
 export type FormState = { error?: string; ok?: string; details?: string[] } | undefined;
 
 const str = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").trim().slice(0, max);
+const MAX_ABS = 1e13;
+
+/** "" → null; otherwise a number, or throws with a readable message. */
+function money(raw: string, label: string): number | null {
+  if (raw.trim() === "" || raw.trim() === "-") return null;
+  const n = parseAmount(raw);
+  if (n === null || Math.abs(n) > MAX_ABS) throw new Error(`${label}: “${raw}” is not a number.`);
+  return n;
+}
+
+const done = (msg: string): FormState => {
+  revalidatePath("/", "layout");
+  return { ok: msg };
+};
 
 /* ---------- Login ---------- */
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
-  if (!passwordConfigured()) return { error: "APP_PASSWORD is not set on the server. Add it in Vercel → Settings → Environment Variables, then redeploy." };
+  if (!passwordConfigured())
+    return { error: "APP_PASSWORD is not set on the server. Add it in Vercel → Settings → Environment Variables, then redeploy." };
   if (!checkPassword(String(fd.get("password") ?? ""))) {
     await new Promise((r) => setTimeout(r, 600));
     return { error: "Wrong password." };
@@ -29,256 +44,382 @@ export async function logout() {
   redirect("/login");
 }
 
-/* ---------- Cost entries ---------- */
+/* ---------- Monthly actuals (the yellow key-in cells) ---------- */
 
-function readEntry(fd: FormData) {
-  const date = parseDate(str(fd, "entry_date", 20));
-  const amount = parseAmount(str(fd, "amount", 30));
-  const category = str(fd, "category", 80);
-  const status = str(fd, "status", 30);
-  const rideRaw = str(fd, "ride_id", 12);
-  const errors: string[] = [];
-  if (!date) errors.push("Date is missing or invalid.");
-  if (amount === null) errors.push("Amount must be a number.");
-  if (!category) errors.push("Choose a category.");
-  if (!(STATUSES as readonly string[]).includes(status)) errors.push("Choose a status.");
-  return {
-    errors,
-    values: [
-      date,
-      rideRaw ? Number(rideRaw) : null,
-      category,
-      str(fd, "description", 500),
-      str(fd, "vendor", 150),
-      str(fd, "po_number", 60),
-      str(fd, "invoice_number", 60),
-      amount,
-      status,
-      str(fd, "remarks", 1000),
-    ],
-  };
-}
-
-export async function saveEntry(id: number | null, _: FormState, fd: FormData): Promise<FormState> {
+export async function saveActuals(year: number, _: FormState, fd: FormData): Promise<FormState> {
   await requireAuth();
-  const { errors, values } = readEntry(fd);
-  if (errors.length) return { error: errors.join(" ") };
-  if (id) {
-    await q(
-      `UPDATE cost_entries SET entry_date=$1, ride_id=$2, category=$3, description=$4, vendor=$5, po_number=$6,
-              invoice_number=$7, amount=$8, status=$9, remarks=$10, is_demo=FALSE, updated_at=now() WHERE id=$11`,
-      [...values, id],
-    );
-  } else {
-    await q(
-      `INSERT INTO cost_entries (entry_date, ride_id, category, description, vendor, po_number, invoice_number, amount, status, remarks)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-      values,
-    );
-  }
-  revalidatePath("/", "layout");
-  if (fd.get("_next") === "new") redirect("/entries/new?saved=1");
-  redirect("/entries");
-}
-
-export async function deleteEntry(id: number) {
-  await requireAuth();
-  await q(`DELETE FROM cost_entries WHERE id=$1`, [id]);
-  revalidatePath("/", "layout");
-  redirect("/entries");
-}
-
-/* ---------- Budget ---------- */
-
-export async function saveBudgets(year: number, _: FormState, fd: FormData): Promise<FormState> {
-  await requireAuth();
-  const values: number[] = [];
-  for (let m = 1; m <= 12; m++) {
-    const raw = str(fd, `m${m}`, 30);
-    const v = raw === "" ? 0 : parseAmount(raw);
-    if (v === null || v < 0) return { error: `Month ${m}: enter a positive number.` };
-    values.push(v);
+  const rpt = Number(fd.get("report_month"));
+  const updates: [number, number, number | null][] = [];
+  const remarks: [number, string][] = [];
+  try {
+    for (const [k, v] of fd.entries()) {
+      let m = k.match(/^a_(\d+)_(\d{1,2})$/);
+      if (m) {
+        const month = Number(m[2]);
+        if (month < 1 || month > 12) continue;
+        updates.push([Number(m[1]), month, money(String(v), String(fd.get(`label_${m[1]}`) ?? "Value") + ` (month ${month})`)]);
+        continue;
+      }
+      m = k.match(/^r_(\d+)$/);
+      if (m) remarks.push([Number(m[1]), String(v).trim().slice(0, 1000)]);
+    }
+  } catch (e) {
+    return { error: (e as Error).message };
   }
   await tx(async (run) => {
-    for (let m = 1; m <= 12; m++) {
+    if (rpt >= 1 && rpt <= 12)
       await run(
-        `INSERT INTO budgets (year, month, amount) VALUES ($1,$2,$3)
-         ON CONFLICT (year, month) DO UPDATE SET amount = EXCLUDED.amount, is_demo = FALSE`,
-        [year, m, values[m - 1]],
+        `INSERT INTO fiscal_years (year, report_month) VALUES ($1,$2)
+         ON CONFLICT (year) DO UPDATE SET report_month = EXCLUDED.report_month, updated_at = now()`,
+        [year, rpt],
       );
-    }
+    if (updates.length)
+      await run(
+        `INSERT INTO monthly (line_id, year, month, actual)
+         SELECT x.line_id, $2, x.month, x.actual FROM json_to_recordset($1::json) AS x(line_id int, month int, actual numeric)
+         ON CONFLICT (line_id, year, month) DO UPDATE SET actual = EXCLUDED.actual`,
+        [JSON.stringify(updates.map(([line_id, month, actual]) => ({ line_id, month, actual }))), year],
+      );
+    if (remarks.length)
+      await run(
+        `INSERT INTO line_remarks (line_id, year, remarks)
+         SELECT x.line_id, $2, x.remarks FROM json_to_recordset($1::json) AS x(line_id int, remarks text)
+         ON CONFLICT (line_id, year) DO UPDATE SET remarks = EXCLUDED.remarks`,
+        [JSON.stringify(remarks.map(([line_id, r]) => ({ line_id, remarks: r }))), year],
+      );
   });
-  revalidatePath("/", "layout");
-  return { ok: `Budget for ${year} saved.` };
+  return done(`Saved ${year} actuals.`);
 }
 
-/* ---------- Rides ---------- */
+/* ---------- Commentary ---------- */
 
-export async function addRide(_: FormState, fd: FormData): Promise<FormState> {
+export async function saveCommentary(lineId: number, year: number, _: FormState, fd: FormData): Promise<FormState> {
   await requireAuth();
-  const name = str(fd, "name", 120);
-  if (!name) return { error: "Enter a ride name." };
-  const rows = await q(`INSERT INTO rides (name, zone) VALUES ($1,$2) ON CONFLICT (name) DO NOTHING RETURNING id`, [
-    name,
-    str(fd, "zone", 60),
-  ]);
-  if (!rows.length) return { error: `“${name}” already exists.` };
-  revalidatePath("/", "layout");
-  return { ok: `Added ${name}.` };
+  await tx(async (run) => {
+    await run(`DELETE FROM commentary WHERE line_id=$1 AND year=$2`, [lineId, year]);
+    const rows = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, text: String(fd.get(`c${i + 1}`) ?? "").slice(0, 8000) })).filter(
+      (r) => r.text.trim(),
+    );
+    await run(
+      `INSERT INTO commentary (line_id, year, month, text)
+       SELECT $2, $3, x.month, x.text FROM json_to_recordset($1::json) AS x(month int, text text)`,
+      [JSON.stringify(rows), lineId, year],
+    );
+  });
+  return done("Commentary saved.");
 }
 
-export async function toggleRide(id: number) {
-  await requireAuth();
-  await q(`UPDATE rides SET active = NOT active WHERE id=$1`, [id]);
-  revalidatePath("/rides");
-}
+/* ---------- Budget: monthly phasing + work scope for one line ---------- */
 
-export async function renameRide(id: number, _: FormState, fd: FormData): Promise<FormState> {
-  await requireAuth();
-  const name = str(fd, "name", 120);
-  if (!name) return { error: "Name can't be empty." };
-  try {
-    await q(`UPDATE rides SET name=$1, zone=$2, is_demo=FALSE WHERE id=$3`, [name, str(fd, "zone", 60), id]);
-  } catch {
-    return { error: `Another ride is already called “${name}”.` };
-  }
-  revalidatePath("/", "layout");
-  return { ok: "Saved." };
-}
-
-export async function deleteRide(id: number) {
-  await requireAuth();
-  await q(`DELETE FROM rides WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM cost_entries WHERE ride_id=$1)`, [id]);
-  revalidatePath("/rides");
-}
-
-/* ---------- Import (paste from Excel) ---------- */
-
-const HEADER_ALIASES: Record<string, string[]> = {
-  entry_date: ["date", "entry date", "invoice date", "tarikh"],
-  ride: ["ride", "ride name", "attraction", "equipment", "asset"],
-  category: ["category", "type", "cost type", "expense type"],
-  description: ["description", "item", "details", "particulars", "desc"],
-  vendor: ["vendor", "supplier", "contractor", "company"],
-  po_number: ["po", "po no", "po no.", "po number", "po #"],
-  invoice_number: ["invoice", "invoice no", "invoice no.", "invoice number", "inv no", "inv"],
-  amount: ["amount", "amount (rm)", "cost", "cost (rm)", "total", "total (rm)", "rm", "value"],
-  status: ["status"],
-  remarks: ["remarks", "remark", "notes", "note", "comment"],
+type ItemIn = {
+  description: string;
+  type: string;
+  qty: string;
+  planned_month: string;
+  gl: string;
+  budget: string;
+  justification: string;
 };
 
-function mapHeader(h: string) {
-  const k = h.trim().toLowerCase().replace(/\s+/g, " ");
-  for (const [field, names] of Object.entries(HEADER_ALIASES)) if (names.includes(k)) return field;
-  return null;
-}
-
-export async function importEntries(_: FormState, fd: FormData): Promise<FormState> {
+export async function saveLineBudget(lineId: number, year: number, _: FormState, fd: FormData): Promise<FormState> {
   await requireAuth();
-  const mode = String(fd.get("mode") ?? "check");
-  const createRides = fd.get("create_rides") === "on";
-  const text = String(fd.get("data") ?? "");
-  if (text.length > 2_000_000) return { error: "That paste is too large. Import a year at a time." };
-  const table = parseTable(text);
-  if (table.length < 2) return { error: "Paste a header row plus at least one data row." };
-
-  const header = table[0].map(mapHeader);
-  const idx = (f: string) => header.indexOf(f);
-  const missing = ["entry_date", "amount"].filter((f) => idx(f) < 0);
-  if (missing.length)
-    return {
-      error: `Couldn't find the ${missing.map((m) => (m === "entry_date" ? "Date" : "Amount")).join(" and ")} column. Header row seen: ${table[0].join(" | ")}`,
-    };
-  const ignored = table[0].filter((_, i) => header[i] === null);
-
-  const rides = await q<{ id: number; name: string }>(`SELECT id, name FROM rides`);
-  const rideByName = new Map(rides.map((r) => [r.name.toLowerCase(), r.id]));
-  const get = (row: string[], f: string) => (idx(f) >= 0 ? (row[idx(f)] ?? "").trim() : "");
-
-  const errors: string[] = [];
-  const newRides = new Set<string>();
-  const good: { row: string[]; date: string; amount: number }[] = [];
-  table.slice(1).forEach((row, i) => {
-    const line = i + 2;
-    const date = parseDate(get(row, "entry_date"));
-    const amount = parseAmount(get(row, "amount"));
-    if (!date) return errors.push(`Row ${line}: date “${get(row, "entry_date")}” not recognised.`);
-    if (amount === null) return errors.push(`Row ${line}: amount “${get(row, "amount")}” is not a number.`);
-    const ride = get(row, "ride");
-    if (ride && !rideByName.has(ride.toLowerCase())) newRides.add(ride);
-    good.push({ row, date, amount });
-  });
-
-  if (newRides.size && !createRides)
-    errors.push(`Unknown rides (tick “Create missing rides” or add them first): ${[...newRides].slice(0, 15).join(", ")}${newRides.size > 15 ? "…" : ""}`);
-
-  const total = good.reduce((s, g) => s + g.amount, 0);
-  const summary = `${good.length} valid row(s), total RM ${total.toLocaleString("en-MY", { minimumFractionDigits: 2 })}.${ignored.length ? ` Ignored columns: ${ignored.join(", ")}.` : ""}`;
-
-  if (mode !== "import" || errors.length) {
-    return errors.length
-      ? { error: `${errors.length} problem(s) found — nothing imported. ${summary}`, details: errors.slice(0, 50) }
-      : { ok: `Check passed: ${summary} Press Import to save.` };
+  let months: number[];
+  let items: ItemIn[];
+  try {
+    months = Array.from({ length: 12 }, (_, i) => money(str(fd, `b${i + 1}`, 40), `Month ${i + 1}`) ?? 0);
+    items = JSON.parse(String(fd.get("items") ?? "[]"));
+    if (!Array.isArray(items) || items.length > 300) throw new Error("Work scope list is invalid.");
+    items.forEach((it, i) => {
+      const b = String(it.budget ?? "").trim();
+      if (b && b !== "-" && parseAmount(b) === null) throw new Error(`Work item ${i + 1}: budget “${b}” is not a number.`);
+    });
+  } catch (e) {
+    return { error: (e as Error).message };
   }
-
   await tx(async (run) => {
-    for (const name of newRides) {
-      const r = await run<{ id: number }>(
-        `INSERT INTO rides (name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
-        [name],
-      );
-      rideByName.set(name.toLowerCase(), r[0].id);
-    }
-    for (const g of good) {
-      const ride = get(g.row, "ride");
-      const status = get(g.row, "status");
-      const st = (STATUSES as readonly string[]).find((s) => s.toLowerCase() === status.toLowerCase()) ?? "Paid";
+    await run(
+      `INSERT INTO monthly (line_id, year, month, budget)
+       SELECT $1, $2, g.m, ($3::numeric[])[g.m] FROM generate_series(1,12) AS g(m)
+       ON CONFLICT (line_id, year, month) DO UPDATE SET budget = EXCLUDED.budget`,
+      [lineId, year, months],
+    );
+    await run(`DELETE FROM work_items WHERE line_id=$1 AND year=$2`, [lineId, year]);
+    let seq = 0;
+    for (const it of items) {
+      const desc = String(it.description ?? "").trim().slice(0, 500);
+      const raw = String(it.budget ?? "").trim();
+      const b = raw && raw !== "-" ? parseAmount(raw) : null;
+      if (!desc && b === null) continue;
+      seq++;
       await run(
-        `INSERT INTO cost_entries (entry_date, ride_id, category, description, vendor, po_number, invoice_number, amount, status, remarks)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        `INSERT INTO work_items (line_id, year, seq, description, type, qty, planned_month, gl, budget, budget_text, justification)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [
-          g.date,
-          ride ? rideByName.get(ride.toLowerCase()) ?? null : null,
-          get(g.row, "category") || "Others",
-          get(g.row, "description").slice(0, 500),
-          get(g.row, "vendor").slice(0, 150),
-          get(g.row, "po_number").slice(0, 60),
-          get(g.row, "invoice_number").slice(0, 60),
-          g.amount,
-          st,
-          get(g.row, "remarks").slice(0, 1000),
+          lineId,
+          year,
+          seq,
+          desc,
+          String(it.type ?? "").slice(0, 40),
+          String(it.qty ?? "").slice(0, 40),
+          String(it.planned_month ?? "").slice(0, 60),
+          String(it.gl ?? "").slice(0, 20),
+          b,
+          b === null ? raw.slice(0, 20) : "",
+          String(it.justification ?? "").slice(0, 4000),
         ],
       );
     }
+    await run(`INSERT INTO fiscal_years (year) VALUES ($1) ON CONFLICT DO NOTHING`, [year]);
   });
-  revalidatePath("/", "layout");
-  return { ok: `Imported ${summary}${newRides.size ? ` Created ${newRides.size} new ride(s).` : ""}` };
+  return done("Budget saved.");
 }
 
-/* ---------- Settings ---------- */
+/* ---------- New financial year ---------- */
 
-export async function loadDemo(_: FormState): Promise<FormState> {
+export async function startYear(year: number, _: FormState, fd: FormData): Promise<FormState> {
   await requireAuth();
-  const n = await loadDemoData();
-  revalidatePath("/", "layout");
-  return { ok: `Loaded ${n} demo entries, 10 demo rides and two years of demo budgets.` };
-}
+  const from = Number(fd.get("from"));
+  const mode = String(fd.get("mode"));
+  if (!from || from === year) return { error: "Choose the year to copy from." };
+  const [{ n }] = await q<{ n: number }>(
+    `SELECT (SELECT COUNT(*) FROM monthly WHERE year=$1 AND budget <> 0) + (SELECT COUNT(*) FROM work_items WHERE year=$1) AS n`,
+    [year],
+  );
+  if (Number(n) > 0 && str(fd, "confirm", 20) !== "REPLACE")
+    return { error: `${year} already has budget figures. Type REPLACE to overwrite them with a copy of ${from}.` };
 
-export async function clearDemo(_: FormState): Promise<FormState> {
-  await requireAuth();
-  await removeDemoData();
-  revalidatePath("/", "layout");
-  return { ok: "Demo data removed. Your own entries were not touched." };
-}
-
-export async function deleteEverything(_: FormState, fd: FormData): Promise<FormState> {
-  await requireAuth();
-  if (str(fd, "confirm", 20) !== "DELETE") return { error: "Type DELETE (in capitals) to confirm." };
   await tx(async (run) => {
-    await run(`DELETE FROM cost_entries`);
-    await run(`DELETE FROM budgets`);
-    await run(`DELETE FROM rides`);
+    await run(`UPDATE monthly SET budget = 0 WHERE year=$1`, [year]);
+    await run(`DELETE FROM work_items WHERE year=$1`, [year]);
+    if (mode === "all" || mode === "scope") {
+      await run(
+        `INSERT INTO work_items (line_id, year, seq, description, type, qty, planned_month, gl, budget, budget_text, justification)
+         SELECT w.line_id, $1, w.seq, w.description, w.type, w.qty, w.planned_month, w.gl,
+                ${mode === "all" ? "w.budget" : "NULL"}, ${mode === "all" ? "w.budget_text" : "''"}, w.justification
+           FROM work_items w JOIN lines l ON l.id = w.line_id WHERE w.year=$2 AND l.active`,
+        [year, from],
+      );
+    }
+    if (mode === "all") {
+      await run(
+        `INSERT INTO monthly (line_id, year, month, budget)
+         SELECT m.line_id, $1, m.month, m.budget FROM monthly m JOIN lines l ON l.id = m.line_id WHERE m.year=$2 AND l.active
+         ON CONFLICT (line_id, year, month) DO UPDATE SET budget = EXCLUDED.budget`,
+        [year, from],
+      );
+    }
+    await run(
+      `INSERT INTO fiscal_years (year, report_month, budget_status, note) VALUES ($1, 1, 'draft', $2)
+       ON CONFLICT (year) DO UPDATE SET budget_status='draft', note=EXCLUDED.note, updated_at=now()`,
+      [year, `Started from ${from} (${mode === "all" ? "budgets + work scope copied" : mode === "scope" ? "work scope copied, amounts blank" : "blank"})`],
+    );
   });
   revalidatePath("/", "layout");
-  return { ok: "All data deleted." };
+  redirect(`/budget?year=${year}`);
+}
+
+export async function setBudgetStatus(year: number, status: "draft" | "approved") {
+  await requireAuth();
+  await q(
+    `INSERT INTO fiscal_years (year, budget_status) VALUES ($1,$2)
+     ON CONFLICT (year) DO UPDATE SET budget_status = EXCLUDED.budget_status, updated_at = now()`,
+    [year, status],
+  );
+  revalidatePath("/", "layout");
+}
+
+/* ---------- Cost breakdown: revenue + other cost centres ---------- */
+
+export async function saveBreakdown(year: number, _: FormState, fd: FormData): Promise<FormState> {
+  await requireAuth();
+  const rev: [string, number, number | null][] = [];
+  const cc: [string, number, number | null][] = [];
+  const metrics = new Set(REVENUE_METRICS.map(([k]) => k));
+  try {
+    for (const [k, v] of fd.entries()) {
+      let m = k.match(/^rv_([a-z_]+)_(\d{1,2})$/);
+      if (m && metrics.has(m[1])) rev.push([m[1], Number(m[2]), money(String(v), "Revenue")]);
+      m = k.match(/^cc_([^_]+)_(\d{1,2})$/);
+      if (m) cc.push([m[1], Number(m[2]), money(String(v), `Cost centre ${m[1]}`)]);
+    }
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  await tx(async (run) => {
+    await run(
+      `INSERT INTO revenue (year, month, metric, amount)
+       SELECT $2, x.month, x.metric, x.amount FROM json_to_recordset($1::json) AS x(month int, metric text, amount numeric)
+       ON CONFLICT (year, month, metric) DO UPDATE SET amount = EXCLUDED.amount`,
+      [JSON.stringify(rev.map(([metric, month, amount]) => ({ metric, month, amount }))), year],
+    );
+    await run(
+      `INSERT INTO cc_actuals (cc_code, year, month, amount)
+       SELECT x.cc_code, $2, x.month, x.amount FROM json_to_recordset($1::json) AS x(cc_code text, month int, amount numeric)
+        WHERE EXISTS (SELECT 1 FROM cost_centres c WHERE c.code = x.cc_code AND NOT c.linked494)
+       ON CONFLICT (cc_code, year, month) DO UPDATE SET amount = EXCLUDED.amount`,
+      [JSON.stringify(cc.map(([cc_code, month, amount]) => ({ cc_code, month, amount }))), year],
+    );
+  });
+  return done("Saved.");
+}
+
+/* ---------- Rides / lines master ---------- */
+
+export async function saveLine(id: number | null, _: FormState, fd: FormData): Promise<FormState> {
+  await requireAuth();
+  const code = str(fd, "code", 12).toUpperCase();
+  const name = str(fd, "name", 120);
+  const section = str(fd, "section", 10) === "r494" ? "r494" : "ride";
+  if (!/^[A-Z0-9][A-Z0-9-]{0,11}$/.test(code)) return { error: "Code: letters, digits and dashes only (e.g. TTC)." };
+  if (!name) return { error: "Enter a name." };
+  let capex: number | null;
+  try {
+    capex = money(str(fd, "capex", 30), "CapEx");
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const vals = [code, name, section, str(fd, "engineer", 120), capex, Number(fd.get("sort")) || 0, fd.get("active") === "on"];
+  try {
+    if (id) await q(`UPDATE lines SET code=$1, name=$2, section=$3, engineer=$4, capex=$5, sort=$6, active=$7 WHERE id=$8`, [...vals, id]);
+    else await q(`INSERT INTO lines (code, name, section, engineer, capex, sort, active) VALUES ($1,$2,$3,$4,$5,$6,$7)`, vals);
+  } catch {
+    return { error: `Code ${code} is already used.` };
+  }
+  return done(id ? `Saved ${code}.` : `Added ${code}.`);
+}
+
+/* ---------- Workbook upload ---------- */
+
+export async function importWorkbook(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAuth();
+  let p: ParsedWorkbook;
+  try {
+    p = JSON.parse(String(fd.get("json") ?? ""));
+    if (!p || !Number.isInteger(p.year) || !Array.isArray(p.lines) || p.lines.length === 0 || p.lines.length > 500) throw new Error();
+  } catch {
+    return { error: "The workbook data didn't come through. Choose the file again." };
+  }
+  const year = p.year;
+  const n = (v: unknown) => (typeof v === "number" && isFinite(v) && Math.abs(v) < MAX_ABS ? v : null);
+  const s = (v: unknown, max: number) => String(v ?? "").slice(0, max);
+
+  await tx(async (run) => {
+    const ids = new Map<string, number>();
+    const lineRows = p.lines.map((l) => ({
+      code: s(l.code, 12).toUpperCase(),
+      name: s(l.name, 120),
+      section: l.section === "r494" ? "r494" : "ride",
+      engineer: s(l.engineer, 120),
+      capex: n(l.capex),
+      sort: n(l.sort) ?? 0,
+    }));
+    const up = await run<{ id: number; code: string }>(
+      `INSERT INTO lines (code, name, section, engineer, capex, sort)
+       SELECT x.code, x.name, x.section, x.engineer, x.capex, x.sort
+         FROM json_to_recordset($1::json) AS x(code text, name text, section text, engineer text, capex numeric, sort int)
+       ON CONFLICT (code) DO UPDATE SET name=EXCLUDED.name, section=EXCLUDED.section, sort=EXCLUDED.sort,
+         engineer = CASE WHEN EXCLUDED.engineer <> '' THEN EXCLUDED.engineer ELSE lines.engineer END,
+         capex = COALESCE(EXCLUDED.capex, lines.capex)
+       RETURNING id, code`,
+      [JSON.stringify(lineRows)],
+    );
+    up.forEach((r) => ids.set(r.code, r.id));
+    const idList = [...ids.values()];
+    for (const t of ["monthly", "work_items", "commentary", "line_remarks"])
+      await run(`DELETE FROM ${t} WHERE year=$1 AND line_id = ANY($2)`, [year, idList]);
+
+    const monthly: object[] = [];
+    const remarks: object[] = [];
+    const items: object[] = [];
+    const comments: object[] = [];
+    for (const l of p.lines) {
+      const id = ids.get(s(l.code, 12).toUpperCase())!;
+      for (let m = 0; m < 12; m++) monthly.push({ line_id: id, month: m + 1, budget: n(l.budget?.[m]) ?? 0, actual: n(l.actual?.[m]) });
+      if (l.remarks) remarks.push({ line_id: id, remarks: s(l.remarks, 1000) });
+      (l.workItems ?? []).forEach((w, i) =>
+        items.push({
+          line_id: id, seq: i + 1, description: s(w.description, 500), type: s(w.type, 40), qty: s(w.qty, 40),
+          planned_month: s(w.plannedMonth, 60), gl: s(w.gl, 20), budget: n(w.budget), budget_text: s(w.budgetText, 20),
+          justification: s(w.justification, 4000),
+        }),
+      );
+      const seen = new Set<number>();
+      for (const c of l.commentary ?? [])
+        if (c.month >= 1 && c.month <= 12 && !seen.has(c.month)) {
+          seen.add(c.month);
+          comments.push({ line_id: id, month: c.month, text: s(c.text, 8000) });
+        }
+    }
+    await run(
+      `INSERT INTO monthly (line_id, year, month, budget, actual)
+       SELECT x.line_id, $2, x.month, x.budget, x.actual FROM json_to_recordset($1::json) AS x(line_id int, month int, budget numeric, actual numeric)`,
+      [JSON.stringify(monthly), year],
+    );
+    await run(
+      `INSERT INTO line_remarks (line_id, year, remarks)
+       SELECT x.line_id, $2, x.remarks FROM json_to_recordset($1::json) AS x(line_id int, remarks text)`,
+      [JSON.stringify(remarks), year],
+    );
+    await run(
+      `INSERT INTO work_items (line_id, year, seq, description, type, qty, planned_month, gl, budget, budget_text, justification)
+       SELECT x.line_id, $2, x.seq, x.description, x.type, x.qty, x.planned_month, x.gl, x.budget, x.budget_text, x.justification
+         FROM json_to_recordset($1::json) AS x(line_id int, seq int, description text, type text, qty text, planned_month text,
+              gl text, budget numeric, budget_text text, justification text)`,
+      [JSON.stringify(items), year],
+    );
+    await run(
+      `INSERT INTO commentary (line_id, year, month, text)
+       SELECT x.line_id, $2, x.month, x.text FROM json_to_recordset($1::json) AS x(line_id int, month int, text text)`,
+      [JSON.stringify(comments), year],
+    );
+
+    const rev: object[] = [];
+    for (const r of p.revenue ?? []) {
+      if (!REVENUE_METRICS.some(([k]) => k === r.metric)) continue;
+      for (let m = 0; m < 12; m++) rev.push({ month: m + 1, metric: r.metric, amount: n(r.values?.[m]) });
+    }
+    await run(
+      `INSERT INTO revenue (year, month, metric, amount)
+       SELECT $2, x.month, x.metric, x.amount FROM json_to_recordset($1::json) AS x(month int, metric text, amount numeric)
+       ON CONFLICT (year, month, metric) DO UPDATE SET amount = EXCLUDED.amount`,
+      [JSON.stringify(rev), year],
+    );
+    const ccRows: object[] = [];
+    for (const c of p.costCentres ?? []) {
+      const code = s(c.code, 20);
+      await run(
+        `INSERT INTO cost_centres (code, name, sort, linked494) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (code) DO UPDATE SET name=EXCLUDED.name, sort=EXCLUDED.sort, linked494=EXCLUDED.linked494`,
+        [code, s(c.name, 120), n(c.sort) ?? 0, !!c.linked494],
+      );
+      if (!c.linked494) for (let m = 0; m < 12; m++) ccRows.push({ cc_code: code, month: m + 1, amount: n(c.values?.[m]) });
+    }
+    await run(
+      `INSERT INTO cc_actuals (cc_code, year, month, amount)
+       SELECT x.cc_code, $2, x.month, x.amount FROM json_to_recordset($1::json) AS x(cc_code text, month int, amount numeric)
+       ON CONFLICT (cc_code, year, month) DO UPDATE SET amount = EXCLUDED.amount`,
+      [JSON.stringify(ccRows), year],
+    );
+    const rpt = n(p.reportMonth) ?? 12;
+    await run(
+      `INSERT INTO fiscal_years (year, report_month, budget_status, note) VALUES ($1,$2,'approved','Imported from Excel')
+       ON CONFLICT (year) DO UPDATE SET report_month=EXCLUDED.report_month, budget_status='approved', note=EXCLUDED.note, updated_at=now()`,
+      [year, Math.min(12, Math.max(1, rpt))],
+    );
+  });
+  revalidatePath("/", "layout");
+  redirect(`/?year=${year}&imported=1`);
+}
+
+/* ---------- Danger zone ---------- */
+
+export async function deleteYear(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAuth();
+  const year = Number(fd.get("year"));
+  if (!year || str(fd, "confirm", 20) !== `DELETE ${year}`) return { error: `Type DELETE ${year || "<year>"} to confirm.` };
+  await tx(async (run) => {
+    for (const t of ["monthly", "work_items", "commentary", "line_remarks", "revenue", "cc_actuals", "fiscal_years"])
+      await run(`DELETE FROM ${t} WHERE year=$1`, [year]);
+  });
+  return done(`All ${year} data deleted.`);
 }

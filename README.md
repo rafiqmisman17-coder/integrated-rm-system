@@ -2,14 +2,21 @@
 
 A web app for tracking repair & maintenance (R&M) costs for a theme park technical team.
 
-**What v1 does**
-- Dashboard: yearly spend, budget used, monthly spend vs budget, spend by ride, category and vendor, and open (unpaid) items
-- Cost entries: add, edit, delete, filter, search and export to CSV (opens in Excel)
-- Budget: a monthly budget per year, with variance
-- Rides & assets: the master list used in the dropdowns
-- Import from Excel: copy rows in Excel and paste them in, with a check before anything is saved
-- Demo data: load or remove fictional sample data
-- A single password login
+Built around the **GSW R&M Tracker** workbook layout: cost centre 494, ride budgets with monthly phasing and work scope,
+monthly actuals for each ride, plus the R&M 494 lines that have no budget.
+
+**What it does**
+- **Dashboard:** budget, YTD plan, YTD actual, balance and utilization for each ride, with the same status rules as the Excel
+  sheet (Over budget = YTD actual > full-year budget, Above plan = YTD actual > YTD plan, otherwise On track). It also
+  shows the R&M 494 table, the grand total, utilization against the share of the year elapsed, the top 10 rides, and monthly actual vs budget.
+- **Monthly actuals:** the "yellow cells" key-in grid, plus the reporting month. A block copied from Excel can be pasted into any cell and fills across and down.
+- **Ride page:** monthly budget, actual, variance and cumulative figures, the previous year for comparison, the work scope, and editable monthly commentary.
+- **Budget & work scope:** each ride's budget with a check that the work scope reconciles to the monthly budget, compared against the previous year's budget and actual.
+  **Start a new year** copies the previous year (budgets and work scope, work scope only, or blank) into a *Draft* that you
+  edit ride by ride and then mark approved.
+- **Cost breakdown:** revenue (PP vs actual), R&M by cost centre (494 is linked), R&M as a % of revenue, and R&M against CapEx.
+- **Upload Excel:** reads your tracker workbook **in the browser**, checks every total against what Excel calculated,
+  and loads that year. No company data is stored in this repository.
 
 **Stack:** Next.js 16 (App Router) · Postgres (Neon on Vercel) · `pg` driver · no other services.
 Tables are created automatically the first time the app connects to an empty database.
@@ -43,9 +50,13 @@ Tables are created automatically the first time the app connects to an empty dat
 2. Connect it to the project. Vercel adds `DATABASE_URL` for you.
 3. Open **Deployments**, click **⋯** on the latest deployment, then **Redeploy**.
 
-### 4. Use it
-Open the URL, sign in, then go to **Settings → Load demo data** to try it out. When you're ready to use it for real,
-click **Remove demo data** and start entering costs, or paste last year from Excel on **Import from Excel**.
+### 4. Put the app next to the database
+In Vercel, open **Settings → Functions → Function Region** and choose **Singapore (sin1)**, the same region as the Neon database,
+then redeploy. If the app and the database sit on different continents, every page is noticeably slower.
+
+### 5. Load your workbook
+Open the URL, sign in, then go to **Upload Excel** and choose your `GSW R&M Tracker` .xlsx. Check that the
+totals show ✓, then import. To prepare next year, open **Budget & work scope**, pick the next year, and press **Create … draft**.
 
 Each `git push` to `main` redeploys automatically.
 
@@ -61,24 +72,27 @@ npm run dev                  # http://localhost:3000
 ## Data & security notes
 - Everything is behind the password. The login cookie lasts 14 days, and changing `APP_PASSWORD` signs everyone out.
 - Search engines are told not to index the site.
-- The data lives in your own Neon database. Back it up with **Cost entries → Export CSV** (clear all filters first), or use Neon's built-in point-in-time restore.
+- The data lives in your own Neon database. Neon has built-in point-in-time restore, and keeping your Excel file is a second backup.
+- `.xlsx` files are listed in `.gitignore`, so a workbook can't be committed to GitHub by accident.
 - Check your company's IT/data policy before you store real cost or vendor data on an external cloud service.
 
 ## Project layout
 ```
-app/
-  (app)/            pages behind the login (dashboard, entries, budget, rides, import, settings)
-  login/            login page
-  actions.ts        all server actions (every one checks the login)
-components/         charts, forms, nav
-lib/
-  db.ts             Postgres pool + auto-created schema
-  auth.ts           single-password session cookie
-  queries.ts        read queries
-  parse.ts          date/amount parsing for Excel paste
-  demo.ts           fictional demo data
+app/(app)/
+  page.tsx              dashboard
+  actuals/              monthly key-in grid
+  rides/[code]/         ride detail + commentary
+  budget/               budget overview + "start new year"
+  budget/[code]/        monthly phasing + work-scope editor
+  breakdown/            revenue, cost centres, R&M vs revenue, CapEx
+  upload/               Excel upload (parsed in the browser)
+  settings/             rides / R&M lines, engineers, CapEx, delete a year
+app/actions.ts          every write (each one checks the login)
+lib/workbook.ts         reads the tracker layout by its labels (not fixed rows)
+lib/data.ts             queries + the YTD / status rules
+lib/db.ts               Postgres pool + tables created automatically
 ```
 
-## Ideas for v2
-Parts send-out repair tracker · work orders / breakdown log with downtime · preventive maintenance schedule ·
-multiple users with roles · attachments (quotations, invoices) · email alerts when a month goes over budget.
+## Ideas for later
+Parts send-out repair tracker · work orders / breakdown log with downtime · logins for each engineer, with each one keying in their own rides ·
+export back to Excel · email alert when a ride goes "Above plan".

@@ -38,3 +38,17 @@ export function todayISO() {
 export function currentYear() {
   return Number(todayISO().slice(0, 4));
 }
+
+const n0f = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 0 });
+/** Excel-style #,##0; negatives in brackets-free minus. Blank for null. */
+export function n0(n: number | null | undefined) {
+  if (n === null || n === undefined || !isFinite(n)) return "";
+  const r = Math.round(n);
+  return r === 0 ? "0" : n0f.format(r);
+}
+
+/** Value for an <input>: plain number with 2dp max, blank for null. */
+export function inputVal(n: number | null | undefined) {
+  if (n === null || n === undefined) return "";
+  return String(Math.round(n * 100) / 100);
+}

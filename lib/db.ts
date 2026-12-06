@@ -1,40 +1,88 @@
 import { Pool } from "pg";
 
 const SCHEMA_SQL = `
-CREATE TABLE IF NOT EXISTS rides (
-  id          SERIAL PRIMARY KEY,
-  name        TEXT NOT NULL UNIQUE,
-  zone        TEXT NOT NULL DEFAULT '',
-  active      BOOLEAN NOT NULL DEFAULT TRUE,
-  is_demo     BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+CREATE TABLE IF NOT EXISTS lines (
+  id        SERIAL PRIMARY KEY,
+  code      TEXT NOT NULL UNIQUE,
+  name      TEXT NOT NULL,
+  section   TEXT NOT NULL CHECK (section IN ('ride','r494')),
+  engineer  TEXT NOT NULL DEFAULT '',
+  capex     NUMERIC(16,2),
+  sort      INTEGER NOT NULL DEFAULT 0,
+  active    BOOLEAN NOT NULL DEFAULT TRUE
 );
 
-CREATE TABLE IF NOT EXISTS cost_entries (
-  id              SERIAL PRIMARY KEY,
-  entry_date      DATE NOT NULL,
-  ride_id         INTEGER REFERENCES rides(id) ON DELETE SET NULL,
-  category        TEXT NOT NULL,
-  description     TEXT NOT NULL DEFAULT '',
-  vendor          TEXT NOT NULL DEFAULT '',
-  po_number       TEXT NOT NULL DEFAULT '',
-  invoice_number  TEXT NOT NULL DEFAULT '',
-  amount          NUMERIC(14,2) NOT NULL DEFAULT 0,
-  status          TEXT NOT NULL DEFAULT 'Pending',
-  remarks         TEXT NOT NULL DEFAULT '',
-  is_demo         BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+CREATE TABLE IF NOT EXISTS fiscal_years (
+  year           INTEGER PRIMARY KEY,
+  report_month   INTEGER NOT NULL DEFAULT 1 CHECK (report_month BETWEEN 1 AND 12),
+  budget_status  TEXT NOT NULL DEFAULT 'draft',
+  note           TEXT NOT NULL DEFAULT '',
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS cost_entries_date_idx ON cost_entries(entry_date);
-CREATE INDEX IF NOT EXISTS cost_entries_ride_idx ON cost_entries(ride_id);
 
-CREATE TABLE IF NOT EXISTS budgets (
+-- One row per line per month: the phased budget and the keyed-in actual.
+CREATE TABLE IF NOT EXISTS monthly (
+  line_id  INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE,
   year     INTEGER NOT NULL,
   month    INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
-  amount   NUMERIC(14,2) NOT NULL DEFAULT 0,
-  is_demo  BOOLEAN NOT NULL DEFAULT FALSE,
-  PRIMARY KEY (year, month)
+  budget   NUMERIC(16,2) NOT NULL DEFAULT 0,
+  actual   NUMERIC(16,2),
+  PRIMARY KEY (line_id, year, month)
+);
+
+CREATE TABLE IF NOT EXISTS line_remarks (
+  line_id  INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE,
+  year     INTEGER NOT NULL,
+  remarks  TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (line_id, year)
+);
+
+CREATE TABLE IF NOT EXISTS work_items (
+  id             SERIAL PRIMARY KEY,
+  line_id        INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE,
+  year           INTEGER NOT NULL,
+  seq            INTEGER NOT NULL DEFAULT 0,
+  description    TEXT NOT NULL DEFAULT '',
+  type           TEXT NOT NULL DEFAULT '',
+  qty            TEXT NOT NULL DEFAULT '',
+  planned_month  TEXT NOT NULL DEFAULT '',
+  gl             TEXT NOT NULL DEFAULT '',
+  budget         NUMERIC(16,2),
+  budget_text    TEXT NOT NULL DEFAULT '',
+  justification  TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS work_items_line_year ON work_items(line_id, year);
+
+CREATE TABLE IF NOT EXISTS commentary (
+  line_id  INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE,
+  year     INTEGER NOT NULL,
+  month    INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  text     TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (line_id, year, month)
+);
+
+-- Revenue in RM'000, as in the finance report.
+CREATE TABLE IF NOT EXISTS revenue (
+  year    INTEGER NOT NULL,
+  month   INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  metric  TEXT NOT NULL,
+  amount  NUMERIC(16,2),
+  PRIMARY KEY (year, month, metric)
+);
+
+CREATE TABLE IF NOT EXISTS cost_centres (
+  code       TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  sort       INTEGER NOT NULL DEFAULT 0,
+  linked494  BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE IF NOT EXISTS cc_actuals (
+  cc_code  TEXT NOT NULL REFERENCES cost_centres(code) ON DELETE CASCADE,
+  year     INTEGER NOT NULL,
+  month    INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  amount   NUMERIC(16,2),
+  PRIMARY KEY (cc_code, year, month)
 );
 `;
 

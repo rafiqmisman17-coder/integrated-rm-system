@@ -15,18 +15,16 @@ const I = {
 
 const LINKS: [string, string, keyof typeof I][] = [
   ["/", "Dashboard", "dash"],
-  ["/entries", "Cost entries", "list"],
-  ["/entries/new", "New entry", "plus"],
-  ["/budget", "Budget", "budget"],
-  ["/rides", "Rides & assets", "ride"],
-  ["/import", "Import from Excel", "import"],
+  ["/actuals", "Monthly actuals", "list"],
+  ["/budget", "Budget & work scope", "budget"],
+  ["/breakdown", "Cost breakdown", "ride"],
+  ["/upload", "Upload Excel", "import"],
   ["/settings", "Settings", "gear"],
 ];
 
 export default function Nav() {
   const path = usePathname();
-  const isActive = (href: string) =>
-    href === "/" ? path === "/" : href === "/entries" ? path === "/entries" || /^\/entries\/\d+/.test(path) : path.startsWith(href);
+  const isActive = (href: string) => (href === "/" ? path === "/" || path.startsWith("/rides") : path.startsWith(href));
   return (
     <nav className="nav">
       {LINKS.map(([href, label, icon]) => (

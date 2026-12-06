@@ -153,3 +153,45 @@ td .sub { color: var(--ink-3); font-size: 12px; }
 .loginwrap { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: linear-gradient(160deg, #0f2240 0%, #1b3a66 100%); }
 .loginbox { width: 100%; max-width: 380px; background: #fff; border-radius: 14px; padding: 28px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
 .loginbox h1 { font-size: 19px; margin-bottom: 4px; }
+
+/* ---------- Utilization chart ---------- */
+.util-grid { display: flex; flex-direction: column; gap: 6px; }
+.util-row { display: grid; grid-template-columns: 48px 1fr 44px; gap: 10px; align-items: center; font-size: 12.5px; }
+.util-row.axis { height: 16px; }
+.util-name { font-weight: 600; }
+.util-track { position: relative; height: 16px; }
+.util-fill { position: absolute; left: 0; top: 2px; height: 12px; border-radius: 0 4px 4px 0; min-width: 2px; }
+.util-mark { position: absolute; top: -3px; bottom: -3px; border-left: 2px dashed var(--ink); }
+.util-mark.faint { border-left: 1px solid #c2c2c2; }
+.util-val { font-variant-numeric: tabular-nums; color: var(--ink-2); text-align: right; }
+.util-tick { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--ink-2); top: 0; }
+.util-row:hover .util-fill { filter: brightness(0.9); }
+
+/* ---------- Dense number tables ---------- */
+table.dense th, table.dense td { padding: 7px 10px; font-size: 13px; }
+table.dense td.code { font-weight: 600; white-space: nowrap; }
+tr.subtotal td { font-weight: 650; background: #fafbfc; border-top: 1px solid var(--line-strong); }
+tr.grand td { font-weight: 700; background: #eef3fa; border-top: 2px solid var(--line-strong); }
+.neg { color: var(--bad); }
+.section-title { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); margin: 4px 0 8px; }
+
+/* Key-in grid */
+.grid-input { width: 100%; min-width: 92px; padding: 5px 7px !important; text-align: right; font-variant-numeric: tabular-nums; border-radius: 6px !important; background: #fffbea !important; }
+.grid-input.blank { background: #fff !important; }
+.grid-input.future { background: #f6f7f9 !important; }
+td.sticky, th.sticky { position: sticky; left: 0; background: #fff; z-index: 2; box-shadow: 1px 0 0 var(--line); }
+th.sticky { background: #fafbfc; z-index: 3; }
+.keyin td { padding: 4px 4px; }
+.keyin th { padding: 8px 6px; }
+.savebar { position: sticky; bottom: 0; background: rgba(245,246,248,.96); backdrop-filter: blur(4px); padding: 12px 0; display: flex; gap: 12px; align-items: center; z-index: 4; border-top: 1px solid var(--line); margin-top: 12px; }
+textarea.comment { min-height: 64px; font-size: 13px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px; }
+.kv dt { color: var(--ink-2); }
+.kv dd { margin: 0; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pill.draft { background: var(--warn-bg); color: var(--warn); }
+.pill.approved { background: var(--good-bg); color: var(--good); }
+table.keyin td.sticky, table.keyin th.sticky, table.dense td.sticky { min-width: 150px; }
+table.keyin { width: max-content; }
+table.keyin .grid-input { width: 108px; min-width: 0; }
+.keyin td { vertical-align: middle; }
