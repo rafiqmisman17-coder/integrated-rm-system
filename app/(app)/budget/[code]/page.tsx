@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ReportPage from "@/components/pbi/ReportPage";
 import { notFound } from "next/navigation";
 import { requireAuth } from "@/lib/auth";
 import { getLineByCode, getLines, getWorkItems, reportMonthFor } from "@/lib/data";
@@ -19,13 +20,10 @@ export default async function LineBudgetPage({ params, searchParams }: { params:
   const l = lines.find((x) => x.id === line.id)!;
   const p = prevLines.find((x) => x.id === line.id);
   return (
-    <div className="stack">
-      <div className="pagehead">
-        <div>
-          <h1>{l.code} · {year} budget</h1>
-          <div className="sub">{l.name}{l.engineer ? ` · ${l.engineer}` : ""} · <Link href={`/budget?year=${year}`}>← All rides</Link> · <Link href={`/rides/${l.code}?year=${year}`}>Ride page</Link></div>
-        </div>
-      </div>
+    <ReportPage
+      title={<>{l.code} · {year} budget</>}
+      subtitle={<>{l.name}{l.engineer ? ` · ${l.engineer}` : ""} · <Link href={`/budget?year=${year}`}>← All rides</Link> · <Link href={`/rides/${l.code}?year=${year}`}>Ride page</Link></>}
+    >
       <ActionForm action={saveLineBudget.bind(null, l.id, year)} key={`${l.id}-${year}`}>
         <BudgetEditor
           year={year}
@@ -37,6 +35,6 @@ export default async function LineBudgetPage({ params, searchParams }: { params:
           prev={p ? { budget: p.budget, actual: p.actual } : null}
         />
       </ActionForm>
-    </div>
+    </ReportPage>
   );
 }

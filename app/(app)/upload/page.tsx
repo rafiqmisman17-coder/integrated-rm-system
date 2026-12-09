@@ -1,16 +1,14 @@
 import { requireAuth } from "@/lib/auth";
+import ReportPage from "@/components/pbi/ReportPage";
 import UploadWorkbook from "@/components/UploadWorkbook";
 
 export default async function UploadPage() {
   await requireAuth();
   return (
-    <div className="stack" style={{ maxWidth: 980 }}>
-      <div className="pagehead">
-        <div>
-          <h1>Upload Excel workbook</h1>
-          <div className="sub">Loads a year from your “GSW R&amp;M Tracker” workbook (Dashboard + Rides sheets).</div>
-        </div>
-      </div>
+    <ReportPage narrow
+      title={<>Upload Excel workbook</>}
+      subtitle={<>Loads a year from your “GSW R&amp;M Tracker” workbook (Dashboard + Rides sheets).</>}
+    >
       <div className="card">
         <h2>What happens</h2>
         <ul className="muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
@@ -21,6 +19,6 @@ export default async function UploadPage() {
         </ul>
       </div>
       <UploadWorkbook />
-    </div>
+    </ReportPage>
   );
 }

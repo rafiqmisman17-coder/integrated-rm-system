@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ReportPage from "@/components/pbi/ReportPage";
 import { requireAuth } from "@/lib/auth";
 import { getCostCentres, getLines, getRevenue, listYears, reportMonthFor, REVENUE_METRICS, totals } from "@/lib/data";
 import { saveBreakdown } from "@/app/actions";
@@ -41,14 +42,11 @@ export default async function BreakdownPage({ searchParams }: { searchParams: Pr
   );
 
   return (
-    <div className="stack">
-      <div className="pagehead">
-        <div>
-          <h1>Cost breakdown {year}</h1>
-          <div className="sub">Revenue, R&amp;M by cost centre and R&amp;M as a share of revenue · YTD through {MONTHS[rpt - 1]}</div>
-        </div>
-        <YearNav years={years} year={year} base="/breakdown" />
-      </div>
+    <ReportPage
+      title={<>Cost breakdown {year}</>}
+      subtitle={<>Revenue, R&amp;M by cost centre and R&amp;M as a share of revenue · YTD through {MONTHS[rpt - 1]}</>}
+      actions={<><YearNav years={years} year={year} base="/breakdown" /></>}
+    >
 
       <ActionForm action={saveBreakdown.bind(null, year)} key={year}>
         <PasteGrid>
@@ -173,6 +171,6 @@ export default async function BreakdownPage({ searchParams }: { searchParams: Pr
           </table>
         </div>
       </div>
-    </div>
+    </ReportPage>
   );
 }

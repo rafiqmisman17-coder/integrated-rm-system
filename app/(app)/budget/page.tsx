@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ReportPage from "@/components/pbi/ReportPage";
 import { requireAuth } from "@/lib/auth";
 import { getFiscalYear, getLines, listYears, reportMonthFor } from "@/lib/data";
 import { setBudgetStatus, startYear } from "@/app/actions";
@@ -6,6 +7,13 @@ import { MONTHS } from "@/lib/constants";
 import { currentYear, n0, pct } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
 import YearNav from "@/components/YearNav";
+
+const short = (v: number) => {
+  const a = Math.abs(v);
+  if (a >= 1e6) return `${(v / 1e6).toFixed(a >= 1e7 ? 1 : 2)}M`;
+  if (a >= 1e3) return `${(v / 1e3).toFixed(a >= 1e5 ? 0 : 1)}K`;
+  return n0(v);
+};
 
 export default async function BudgetPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireAuth();
@@ -30,18 +38,13 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
   const unreconciled = rides.filter((l) => l.workCount > 0 && Math.abs(l.workTotal - l.fyBudget) >= 1).length;
 
   return (
-    <div className="stack">
-      <div className="pagehead">
-        <div>
-          <h1>Budget {year}</h1>
-          <div className="sub">
-            Ride budgets: monthly phasing and work scope ·{" "}
+    <ReportPage
+      title={<>Budget {year}</>}
+      subtitle={<>Ride budgets: monthly phasing and work scope ·{" "}
             <span className={`pill ${approved ? "approved" : "draft"}`}>{approved ? "Approved" : "Draft"}</span>
-            {fy?.note && <span className="muted"> · {fy.note}</span>}
-          </div>
-        </div>
-        <YearNav years={navYears} year={year} base="/budget" />
-      </div>
+            {fy?.note && <span className="muted"> · {fy.note}</span>}</>}
+      actions={<><YearNav years={navYears} year={year} base="/budget" /></>}
+    >
 
       {(!hasBudget || sp.restart) && prevHasData && (
         <div className="card" style={{ borderColor: "#9dc8f7" }}>
@@ -62,6 +65,36 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
             </div>
             <div className="row" style={{ marginTop: 14 }}><button className="primary" type="submit">Create {year} draft</button></div>
           </ActionForm>
+        </div>
+      )}
+
+      {hasBudget && (
+        <div className="pbi-cards">
+          <div className="pbi-card accent">
+            <span>{year} rides budget</span>
+            <b>{short(totB)}</b>
+            <em>RM {n0(totB)}</em>
+          </div>
+          <div className="pbi-card">
+            <span>Work-scope total</span>
+            <b>{short(totW)}</b>
+            <em className={Math.abs(totW - totB) >= 1 ? "bad" : "good"}>{Math.abs(totW - totB) >= 1 ? `Differs by RM ${n0(totW - totB)}` : "Matches monthly budget"}</em>
+          </div>
+          <div className="pbi-card">
+            <span>vs {prevYear} budget</span>
+            <b>{totPB ? `${totB - totPB >= 0 ? "+" : ""}${pct((totB - totPB) / totPB, 1)}` : "–"}</b>
+            <em>{totPB ? `${totB - totPB >= 0 ? "+" : "−"}RM ${n0(Math.abs(totB - totPB))}` : `No ${prevYear} budget`}</em>
+          </div>
+          <div className="pbi-card">
+            <span>{prevYear} actual{prevRpt < 12 ? ` (to ${MONTHS[prevRpt - 1]})` : ""}</span>
+            <b>{prevHasData ? short(totPA) : "–"}</b>
+            <em>{prevHasData && totPB ? `${pct(totPA / totPB)} of ${prevYear} budget used` : `No ${prevYear} data loaded`}</em>
+          </div>
+          <div className="pbi-card">
+            <span>Rides to check</span>
+            <b className={unreconciled ? "bad" : ""}>{unreconciled}</b>
+            <em>Work scope ≠ monthly budget</em>
+          </div>
         </div>
       )}
 
@@ -122,6 +155,6 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
         {prevYear} actual in red = that ride spent more than its {prevYear} budget, so it's worth a look before you approve {year}.
         New ride or R&amp;M line? Add it in <Link href="/settings">Settings</Link>.
       </p>
-    </div>
+    </ReportPage>
   );
 }

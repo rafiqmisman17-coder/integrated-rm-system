@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ReportPage from "@/components/pbi/ReportPage";
 import { requireAuth } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { listYears } from "@/lib/data";
@@ -32,13 +33,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const editing = lines.find((l) => l.id === Number(sp.edit));
 
   return (
-    <div className="stack">
-      <div className="pagehead">
-        <div>
-          <h1>Settings</h1>
-          <div className="sub">Rides and R&amp;M 494 lines, engineers, CapEx, and data clean-up</div>
-        </div>
-      </div>
+    <ReportPage
+      title={<>Settings</>}
+      subtitle={<>Rides and R&amp;M 494 lines, engineers, CapEx, and data clean-up</>}
+    >
 
       <div className="card">
         <h2>{editing ? `Edit ${editing.code}` : "Add a ride or R&M line"}</h2>
@@ -95,6 +93,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
         </ActionForm>
       </div>
-    </div>
+    </ReportPage>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ReportPage from "@/components/pbi/ReportPage";
 import { requireAuth } from "@/lib/auth";
 import { getLines, listYears, reportMonthFor, totals, type LineRow } from "@/lib/data";
 import { saveActuals } from "@/app/actions";
@@ -53,14 +54,11 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
   );
 
   return (
-    <div className="stack">
-      <div className="pagehead">
-        <div>
-          <h1>Monthly actuals {year}</h1>
-          <div className="sub">The yellow cells from your Dashboard sheet. Paste a block copied from Excel into any cell and it fills across and down.</div>
-        </div>
-        <YearNav years={years} year={year} base="/actuals" />
-      </div>
+    <ReportPage
+      title={<>Monthly actuals {year}</>}
+      subtitle={<>The yellow cells from your Dashboard sheet. Paste a block copied from Excel into any cell and it fills across and down.</>}
+      actions={<><YearNav years={years} year={year} base="/actuals" /></>}
+    >
 
       {!lines.length ? (
         <div className="card">No rides set up yet. <Link href="/upload">Upload your workbook</Link> or add rides in <Link href="/settings">Settings</Link>.</div>
@@ -108,6 +106,6 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
           </div>
         </ActionForm>
       )}
-    </div>
+    </ReportPage>
   );
 }
