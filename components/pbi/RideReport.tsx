@@ -78,20 +78,21 @@ export default function RideReport({
 
   return (
     <>
-      <div className="pbi-header">
-        <div>
-          <h1>{code} · {name.match(/\(([^)]+)\)/)?.[1] ?? name.replace(new RegExp(`^${code}[:\\s]*`), "")}</h1>
-          <p>
-            {engineer ? <>Engineer in charge: <b style={{ color: "#fff" }}>{engineer}</b> · </> : null}
+      <div className="pbi-titlebar" style={{ paddingTop: 18 }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 className="pbi-title">{code} · {name.match(/\(([^)]+)\)/)?.[1] ?? name.replace(new RegExp(`^${code}[:\\s]*`), "")}</h1>
+          <p className="pbi-subtitle">
+            {engineer ? <>Engineer in charge: <b>{engineer}</b> · </> : null}
             {section === "r494" ? "R&M 494 item" : "Ride"} · FY{year} · YTD through {MONTHS[rpt - 1]}
           </p>
         </div>
-        <div className="pbi-years">
-          <Link href="/">← Dashboard</Link>
-          {years.map((y) => (
-            <Link key={y} href={`/rides/${code}?year=${y}`} className={y === year ? "on" : ""}>FY{y}</Link>
-          ))}
-          <Link href={`/budget/${code}?year=${year}`} className="edit">Edit budget &amp; scope</Link>
+        <div className="row" style={{ gap: 8 }}>
+          <div className="pbi-yeartabs">
+            {years.map((y) => (
+              <Link key={y} href={`/rides/${code}?year=${y}`} className={y === year ? "on" : ""}>FY{y}</Link>
+            ))}
+          </div>
+          <Link href={`/budget/${code}?year=${year}`} className="btn primary" style={{ borderRadius: 2 }}>Edit budget &amp; scope</Link>
         </div>
       </div>
 

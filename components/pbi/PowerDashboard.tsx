@@ -481,6 +481,11 @@ export default function PowerDashboard({
   const [engineer, setEngineer] = useState("");
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  useEffect(() => {
+    // Desktop: pane open by default (as in Power BI). Phone/tablet: closed, opened with the Filters button.
+    if (!window.matchMedia("(max-width: 1100px)").matches) setFiltersOpen(true);
+  }, []);
 
   const engineers = useMemo(() => [...new Set(lines.map((l) => l.engineer).filter(Boolean))].sort(), [lines]);
   const all: Row[] = useMemo(() => lines.map((l) => ({ ...l, ...derive(l.budget, l.actual, rpt) })), [lines, rpt]);
@@ -532,62 +537,35 @@ export default function PowerDashboard({
 
   return (
     <div className="pbi">
-      <div className="pbi-header">
-        <div>
-          <h1>GSW Technical · R&amp;M Dashboard</h1>
-          <p>
-            Cost centre 494 · FY{year} · YTD through {MONTHS[rpt - 1]} {year} · budget {budgetStatus === "approved" ? "approved" : "draft"}
-          </p>
-        </div>
-        <div className="pbi-years">
-          {years.map((y) => (
-            <Link key={y} href={`/?year=${y}`} className={y === year ? "on" : ""}>FY{y}</Link>
-          ))}
-        </div>
-      </div>
-
-      {notice && <div className="alert ok" style={{ margin: 0 }}>{notice}</div>}
-      <div className="pbi-slicers">
-        <label className="pbi-slicer">
-          <span>Reporting month</span>
-          <select value={rpt} onChange={(e) => setRpt(Number(e.target.value))}>
-            {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m} {year}</option>)}
-          </select>
-        </label>
-        <div className="pbi-slicer">
-          <span>Section</span>
-          <div className="pbi-seg">
-            {([["ride", "Rides"], ["r494", "R&M 494"], ["all", "All"]] as const).map(([v, l]) => (
-              <button key={v} type="button" className={section === v ? "on" : ""} onClick={() => { setSection(v); setSelected(new Set()); }}>{l}</button>
-            ))}
+      <div className={`pbi-report ${filtersOpen ? "filters-open" : ""}`}>
+        <div className="pbi-canvas">
+          <div className="pbi-titlebar">
+            <div>
+              <h1 className="pbi-title">R&amp;M Overview</h1>
+              <p className="pbi-subtitle">
+                GSW Technical · cost centre 494 · FY{year} · YTD through {MONTHS[rpt - 1]} {year} · budget {budgetStatus === "approved" ? "approved" : "draft"}
+              </p>
+            </div>
+            <div className="pbi-yeartabs">
+              {years.map((y) => (
+                <Link key={y} href={`/?year=${y}`} className={y === year ? "on" : ""}>FY{y}</Link>
+              ))}
+            </div>
           </div>
-        </div>
-        <label className="pbi-slicer">
-          <span>Engineer in charge</span>
-          <select value={engineer} onChange={(e) => { setEngineer(e.target.value); setSelected(new Set()); }}>
-            <option value="">All</option>
-            {engineers.map((e) => <option key={e}>{e}</option>)}
-          </select>
-        </label>
-        <label className="pbi-slicer">
-          <span>Status</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All</option>
-            {["Over budget", "Above plan", "On track", "No budget"].map((s) => <option key={s}>{s}</option>)}
-          </select>
-        </label>
-        <div className="pbi-filterbar">
-          {filters.length ? (
-            <>
-              <span>Filtered: {filters.join(" · ")}</span>
-              <button type="button" onClick={clearAll}>Clear all ✕</button>
-            </>
-          ) : (
-            <span className="muted">Tip: click a ride bar, a table row or a status slice to filter the whole page.</span>
-          )}
-        </div>
-      </div>
-
+          {notice && <div className="alert ok" style={{ margin: 0 }}>{notice}</div>}
+          <div className="pbi-chips">
+            {filters.length ? (
+              <>
+                {filters.map((f) => <span key={f} className="pbi-chipf">{f}</span>)}
+                <button type="button" onClick={clearAll}>Clear all ✕</button>
+              </>
+            ) : (
+              <span className="muted">Click a ride bar, a table row or a status slice to filter the whole page.</span>
+            )}
+            <button type="button" className="pbi-filters-toggle" onClick={() => setFiltersOpen((o) => !o)}>
+              {filtersOpen ? "Hide filters" : "Filters"}
+            </button>
+          </div>
       <div className="pbi-cards">
         <div className="pbi-card">
           <span>Full-year budget</span>
@@ -661,6 +639,50 @@ export default function PowerDashboard({
       <Visual title="Budget vs YTD actual — detail" sub="Click a row to filter · click a code to open the ride · click a header to sort">
         <Matrix rows={visible} year={year} selected={selected} onToggle={toggle} />
       </Visual>
+        </div>
+        <aside className="pbi-filters" aria-label="Filters">
+          <button type="button" className="pbi-filters-tab" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen}>
+            <span>{filtersOpen ? "›" : "‹"}</span>
+            <b>Filters</b>
+          </button>
+          {filtersOpen && (
+            <div className="pbi-filters-body">
+              <div className="pbi-filters-h">
+                <b>Filters on this page</b>
+                <button type="button" className="link" onClick={clearAll}>Reset</button>
+              </div>
+        <label className="pbi-fcard">
+          <span>Reporting month</span>
+          <select value={rpt} onChange={(e) => setRpt(Number(e.target.value))}>
+            {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m} {year}</option>)}
+          </select>
+        </label>
+        <div className="pbi-fcard">
+          <span>Section</span>
+          <div className="pbi-seg">
+            {([["ride", "Rides"], ["r494", "R&M 494"], ["all", "All"]] as const).map(([v, l]) => (
+              <button key={v} type="button" className={section === v ? "on" : ""} onClick={() => { setSection(v); setSelected(new Set()); }}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <label className="pbi-fcard">
+          <span>Engineer in charge</span>
+          <select value={engineer} onChange={(e) => { setEngineer(e.target.value); setSelected(new Set()); }}>
+            <option value="">All</option>
+            {engineers.map((e) => <option key={e}>{e}</option>)}
+          </select>
+        </label>
+        <label className="pbi-fcard">
+          <span>Status</span>
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All</option>
+            {["Over budget", "Above plan", "On track", "No budget"].map((s) => <option key={s}>{s}</option>)}
+          </select>
+        </label>
+            </div>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }
