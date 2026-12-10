@@ -362,3 +362,44 @@ export async function saveVarianceNote(
   revalidatePath("/analysis");
   return { ok: "Saved.", updated_at: r[0]?.updated_at };
 }
+
+/* ---------- Purchase requests per ride ---------- */
+
+type PRIn = { pr_number: string; title: string; status: string; po_number: string };
+
+export async function savePR(
+  lineId: number,
+  year: number,
+  id: number | null,
+  pr: PRIn,
+): Promise<FormState & { item?: { id: number } & PRIn }> {
+  await requireAuth();
+  const { PR_STATUSES } = await import("@/lib/constants");
+  const v = (x: unknown, n: number) => String(x ?? "").trim().slice(0, n);
+  const item = {
+    pr_number: v(pr.pr_number, 40),
+    title: v(pr.title, 300),
+    status: (PR_STATUSES as readonly string[]).includes(pr.status) ? pr.status : "Pending",
+    po_number: v(pr.po_number, 40),
+  };
+  if (!item.pr_number && !item.title) return { error: "Enter a PR number or a title." };
+  const rows = id
+    ? await q<{ id: number }>(
+        `UPDATE pr_items SET pr_number=$1, title=$2, status=$3, po_number=$4, updated_at=now() WHERE id=$5 AND line_id=$6 RETURNING id`,
+        [item.pr_number, item.title, item.status, item.po_number, id, lineId],
+      )
+    : await q<{ id: number }>(
+        `INSERT INTO pr_items (line_id, year, pr_number, title, status, po_number) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+        [lineId, year, item.pr_number, item.title, item.status, item.po_number],
+      );
+  if (!rows.length) return { error: "That PR no longer exists. Refresh the page." };
+  revalidatePath("/rides", "layout");
+  return { ok: "Saved.", item: { id: rows[0].id, ...item } };
+}
+
+export async function deletePR(lineId: number, id: number): Promise<FormState> {
+  await requireAuth();
+  await q(`DELETE FROM pr_items WHERE id=$1 AND line_id=$2`, [id, lineId]);
+  revalidatePath("/rides", "layout");
+  return { ok: "Deleted." };
+}

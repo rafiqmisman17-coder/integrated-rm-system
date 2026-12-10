@@ -20,3 +20,5 @@ export const REVENUE_METRICS: [string, string][] = [
   ["gswra_pp", "GSW R&A PP"],
   ["gswra_actual", "GSW R&A Actual"],
 ];
+
+export const PR_STATUSES = ["Pending", "Approved", "Rejected", "Cancelled"] as const;

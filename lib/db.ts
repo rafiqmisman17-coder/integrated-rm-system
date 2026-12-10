@@ -77,6 +77,20 @@ CREATE TABLE IF NOT EXISTS cost_centres (
   linked494  BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+-- Purchase requests raised for a ride, tracked per financial year.
+CREATE TABLE IF NOT EXISTS pr_items (
+  id          SERIAL PRIMARY KEY,
+  line_id     INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE,
+  year        INTEGER NOT NULL,
+  pr_number   TEXT NOT NULL DEFAULT '',
+  title       TEXT NOT NULL DEFAULT '',
+  status      TEXT NOT NULL DEFAULT 'Pending',
+  po_number   TEXT NOT NULL DEFAULT '',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pr_items_line_year ON pr_items(line_id, year);
+
 -- Engineer explanations of budget variances, per line per reporting month.
 CREATE TABLE IF NOT EXISTS variance_notes (
   line_id      INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE,

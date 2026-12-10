@@ -219,3 +219,9 @@ export async function getAnalysisData(year: number) {
     notes,
   };
 }
+
+export type PRItem = { id: number; pr_number: string; title: string; status: string; po_number: string };
+
+export async function getPRs(lineId: number, year: number) {
+  return q<PRItem>(`SELECT id, pr_number, title, status, po_number FROM pr_items WHERE line_id=$1 AND year=$2 ORDER BY created_at, id`, [lineId, year]);
+}
