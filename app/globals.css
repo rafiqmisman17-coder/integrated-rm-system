@@ -547,3 +547,7 @@ table.keyin .grid-input { width: 108px; min-width: 0; }
 .va-reply { width: 100%; font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 12.5px; line-height: 1.5; background: #faf9f8; border-radius: 2px; border-color: #c8c6c4; white-space: pre-wrap; }
 .pbi-matrix td.eng { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pbi-matrix td { vertical-align: middle; }
+.va-sys { color: #605e5c; font-weight: 600; font-size: 12px; white-space: nowrap; }
+.va-draft { background: #f3f8fe; border: 1px solid #b6d5f8; border-left: 3px solid #257de0; border-radius: 2px; padding: 10px 12px; }
+.va-draft pre { margin: 0; white-space: pre-wrap; font-family: inherit; font-size: 12.5px; line-height: 1.5; color: #252423; max-height: 320px; overflow: auto; }
+.va-draft button { font-size: 12px; padding: 4px 10px; }

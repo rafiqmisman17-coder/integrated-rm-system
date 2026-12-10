@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { plannedMonths } from "@/lib/calc";
+import { draftVariance, type VarianceDraft } from "@/lib/varianceDraft";
 import { saveVarianceNote } from "@/app/actions";
 import { Visual } from "./PowerDashboard";
 
@@ -160,11 +161,19 @@ export default function VarianceAnalysis({
           const ytdA = sum(l.actual.slice(0, M));
           const mtdLY = l.ly[M - 1];
           const ytdLY = sum(l.ly.slice(0, M));
-          return { ...l, mtdB, mtdA, mtdVar: mtdA - mtdB, ytdB, ytdA, ytdVar: ytdA - ytdB, mtdLY: mtdLY ?? 0, ytdLY, fyB: sum(l.budget) };
+          const draft = draftVariance(
+            l.budget,
+            l.actual,
+            items.filter((i) => i.line_id === l.id),
+            comments.filter((c) => c.line_id === l.id),
+            M,
+            l.code,
+          );
+          return { ...l, mtdB, mtdA, mtdVar: mtdA - mtdB, ytdB, ytdA, ytdVar: ytdA - ytdB, mtdLY: mtdLY ?? 0, ytdLY, fyB: sum(l.budget), draft };
         })
         .filter((r) => r.ytdB !== 0 || r.ytdA !== 0 || r.mtdB !== 0 || r.mtdA !== 0)
         .sort((a, b) => a.ytdVar - b.ytdVar),
-    [lines, scope, M],
+    [lines, scope, M, items, comments],
   );
   const T = rows.reduce(
     (s, r) => ({ mtdB: s.mtdB + r.mtdB, mtdA: s.mtdA + r.mtdA, ytdB: s.ytdB + r.ytdB, ytdA: s.ytdA + r.ytdA, mtdLY: s.mtdLY + r.mtdLY, ytdLY: s.ytdLY + r.ytdLY }),
@@ -187,48 +196,73 @@ export default function VarianceAnalysis({
   if (Math.abs(rest) >= 1) steps.push({ label: "Others", value: rest });
 
   /* ---------- reply draft ---------- */
+  const [useSystem, setUseSystem] = useState(true);
   const reply = useMemo(() => {
-    const L: string[] = [headline, "", "Reasons for the variance, by ride (largest first):"];
+    type Eff = { reason: string; explanation: string; expected: string; impact: string; impact_note: string; system: boolean };
+    const eff = (d: (typeof drivers)[number]): Eff | null => {
+      const n = noteFor(d.id);
+      if (n && (n.reason || n.explanation)) return { ...n, system: false };
+      if (!useSystem) return null;
+      const body = d.draft.text.split("\n").slice(1).join("\n");
+      return { reason: d.draft.reason, explanation: body, expected: "", impact: "", impact_note: "", system: true };
+    };
     const tail = (t: string) => {
       const x = (t || "").trim();
       if (!x) return "";
       return x.includes("\n") ? "\n" + x.split("\n").map((l) => "    " + l.trim()).join("\n") : " " + x;
     };
-    const fmtLine = (d: (typeof drivers)[number]) =>
-      `${d.code} (${rideName(d.name)}): YTD ${rmWords(d.ytdVar)} ${lohi(d.ytdVar)} than budget (${n0(d.ytdA)} vs ${n0(d.ytdB)})`;
-    const by = (pred: (n: ANote) => boolean) => drivers.filter((d) => {
-      const n = noteFor(d.id);
-      return n && pred(n);
-    });
-    const q1 = by((n) => n.reason === "Not yet carried out");
-    const q2 = by((n) => /Deferred|Cancelled|Timing/.test(n.reason));
-    const other = by((n) => !!n.reason && !/Not yet|Deferred|Cancelled|Timing/.test(n.reason));
-    const pending = drivers.filter((d) => !noteFor(d.id)?.reason && !noteFor(d.id)?.explanation);
+    const head = (d: (typeof drivers)[number], e: Eff) =>
+      `- ${d.code} (${rideName(d.name)}): YTD ${rmWords(d.ytdVar)} ${lohi(d.ytdVar)} than budget (${n0(d.ytdA)} vs ${n0(d.ytdB)})` +
+      (e.system ? ` [system draft — to be confirmed${d.engineer ? ` by ${d.engineer}` : ""}]` : "");
+    const L: string[] = [headline, "", "Main drivers (largest YTD variance first), based on monthly actual vs budget and the approved work scope:"];
+    const all = drivers.map((d) => ({ d, e: eff(d) }));
+    const q1 = all.filter((x) => x.e && x.e.reason === "Not yet carried out");
+    const q2 = all.filter((x) => x.e && /Deferred|Cancelled|Timing/.test(x.e.reason));
+    const other = all.filter((x) => x.e && !/Not yet|Deferred|Cancelled|Timing/.test(x.e.reason));
+    const pending = all.filter((x) => !x.e);
+
     L.push("", "1. Major R&M works budgeted but not yet carried out:");
-    if (q1.length) q1.forEach((d) => L.push(`- ${fmtLine(d)}.${tail(noteFor(d.id)!.explanation)}`));
-    else L.push("- None reported.");
-    L.push("", "2. Deferment, cancellation or timing differences of planned works:");
-    if (q2.length) q2.forEach((d) => L.push(`- ${fmtLine(d)} — ${noteFor(d.id)!.reason}.${tail(noteFor(d.id)!.explanation)}`));
-    else L.push("- None reported.");
+    if (q1.length) q1.forEach(({ d, e }) => L.push(head(d, e!) + "." + tail(e!.explanation)));
+    else L.push("- None identified.");
+    L.push("", "2. Deferment, cancellation or timing differences of planned maintenance works:");
+    if (q2.length) q2.forEach(({ d, e }) => L.push(head(d, e!) + ` — ${e!.reason}.` + tail(e!.explanation)));
+    else L.push("- None identified.");
     if (other.length) {
-      L.push("", "Other reasons:");
-      other.forEach((d) => L.push(`- ${fmtLine(d)} — ${noteFor(d.id)!.reason}.${tail(noteFor(d.id)!.explanation)}`));
+      L.push("", "Other variances:");
+      other.forEach(({ d, e }) => L.push(head(d, e!) + (e!.reason ? ` — ${e!.reason}.` : ".") + tail(e!.explanation)));
     }
-    L.push("", "3. Expected timing for completion of outstanding activities:");
-    const q3 = [...q1, ...q2].filter((d) => noteFor(d.id)?.expected);
-    if (q3.length) q3.forEach((d) => L.push(`- ${d.code}: ${noteFor(d.id)!.expected}`));
-    else L.push("- To be confirmed.");
+
+    L.push("", "3. Expected timing for completion of the outstanding maintenance activities:");
+    let any3 = false;
+    [...q1, ...q2].forEach(({ d, e }) => {
+      if (e!.expected) {
+        L.push(`- ${d.code}: ${e!.expected}`);
+        any3 = true;
+      } else if (d.draft.missed.length) {
+        L.push(`- ${d.code}: ${d.draft.missed.slice(0, 3).map((m) => m.description).join("; ")} — completion date to be confirmed${d.engineer ? ` by ${d.engineer}` : ""}.`);
+        any3 = true;
+      }
+    });
+    const later = drivers.filter((d) => d.draft.outstanding.length);
+    if (later.length) {
+      L.push(`- Still scheduled after ${MONTHS[M - 1]} per work scope: ` + later.slice(0, 6).map((d) => `${d.code} (${d.draft.outstanding.slice(0, 2).map((o) => `${o.description}, ${o.planned}`).join("; ")})`).join("; ") + ".");
+      any3 = true;
+    }
+    if (!any3) L.push("- To be confirmed.");
+
     L.push("", "4. Impact on ride/facility maintenance requirements, operational reliability or safety compliance:");
-    const withImpact = drivers.filter((d) => noteFor(d.id)?.impact);
-    const risky = withImpact.filter((d) => !noteFor(d.id)!.impact.startsWith("No impact"));
-    risky.forEach((d) => L.push(`- ${d.code}: ${noteFor(d.id)!.impact}.${tail(noteFor(d.id)!.impact_note)}`));
-    const safe = withImpact.filter((d) => noteFor(d.id)!.impact.startsWith("No impact")).map((d) => d.code);
+    const withImpact = all.filter((x) => x.e && x.e.impact);
+    const risky = withImpact.filter((x) => !x.e!.impact.startsWith("No impact"));
+    risky.forEach(({ d, e }) => L.push(`- ${d.code}: ${e!.impact}.` + tail(e!.impact_note)));
+    const safe = withImpact.filter((x) => x.e!.impact.startsWith("No impact")).map((x) => x.d.code);
     if (safe.length) L.push(`- No impact on maintenance requirements, operational reliability or safety compliance: ${safe.join(", ")}.`);
-    if (!withImpact.length) L.push("- To be confirmed by the engineers in charge.");
-    if (pending.length) L.push("", `[Explanation still pending: ${pending.map((d) => `${d.code}${d.engineer ? ` (${d.engineer})` : ""}`).join(", ")}]`);
+    const tbc = all.filter((x) => !x.e || !x.e.impact).map((x) => x.d.code);
+    if (tbc.length) L.push(`- To be confirmed by the engineers in charge: ${tbc.join(", ")}.`);
+
+    if (pending.length) L.push("", `[No explanation yet: ${pending.map(({ d }) => `${d.code}${d.engineer ? ` (${d.engineer})` : ""}`).join(", ")}]`);
     return L.join("\n");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headline, drivers, notes, M]);
+  }, [headline, drivers, notes, M, useSystem]);
 
   const explained = drivers.filter((d) => noteFor(d.id)?.reason || noteFor(d.id)?.explanation).length;
   const selRow = rows.find((r) => r.id === sel) ?? null;
@@ -337,7 +371,7 @@ export default function VarianceAnalysis({
                       {n?.reason || n?.explanation ? (
                         <span className="va-ok">✓ {n.reason || "Explained"}</span>
                       ) : isDriver ? (
-                        <span className="va-pend">● Pending</span>
+                        <span className="va-sys" title="System draft from monthly actual vs budget and work scope">◐ Draft: {r.draft.reason || "check"}</span>
                       ) : (
                         <span className="muted">–</span>
                       )}
@@ -369,6 +403,7 @@ export default function VarianceAnalysis({
           items={items.filter((i) => i.line_id === selRow.id)}
           comments={comments.filter((c) => c.line_id === selRow.id && c.month <= M).sort((a, b) => a.month - b.month)}
           note={noteFor(selRow.id)}
+          draft={selRow.draft}
           onSaved={(n) => setNotes((all) => [...all.filter((x) => !(x.line_id === n.line_id && x.month === n.month)), n])}
           onClose={() => setSel(null)}
         />
@@ -376,8 +411,12 @@ export default function VarianceAnalysis({
 
       <Visual
         title="Reply to finance (draft)"
-        sub="Built from the explanations above. Copy it into your email, then edit as needed."
+        sub={useSystem ? "Engineer explanations where saved; system drafts (monthly actual vs budget + work scope) for the rest, marked to be confirmed." : "Engineer explanations only."}
         actions={
+          <div className="row" style={{ gap: 10 }}>
+          <label className="row small" style={{ gap: 6, fontWeight: 600 }}>
+            <input type="checkbox" checked={useSystem} onChange={(e) => setUseSystem(e.target.checked)} /> Fill gaps with system drafts
+          </label>
           <button
             type="button"
             className="primary"
@@ -393,6 +432,7 @@ export default function VarianceAnalysis({
           >
             {copied ? "Copied ✓" : "Copy reply"}
           </button>
+          </div>
         }
       >
         <textarea className="va-reply" readOnly value={reply} rows={Math.min(30, reply.split("\n").length + 1)} onFocus={(e) => e.currentTarget.select()} />
@@ -410,9 +450,11 @@ function ExplainPanel({
   items,
   comments,
   note,
+  draft,
   onSaved,
   onClose,
 }: {
+  draft: VarianceDraft;
   row: { id: number; code: string; name: string; engineer: string; ytdVar: number; ytdB: number; ytdA: number; mtdVar: number; fyB: number };
   month: number;
   year: number;
@@ -523,6 +565,25 @@ function ExplainPanel({
         </div>
 
         <div className="va-form">
+          <div className="va-draft">
+            <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+              <b>System draft</b>
+              <button
+                type="button"
+                onClick={() =>
+                  setF((x) => ({
+                    ...x,
+                    reason: x.reason || draft.reason,
+                    explanation: draft.text.split("\n").slice(1).join("\n"),
+                  }))
+                }
+              >
+                Use this draft ↓
+              </button>
+            </div>
+            <p className="small muted" style={{ margin: "2px 0 6px" }}>From monthly actual vs budget and the work scope. Suggested reason: <b>{draft.reason || "–"}</b></p>
+            <pre>{draft.text}</pre>
+          </div>
           <label className="pbi-fcard">
             <span>Main reason</span>
             <select value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })}>
