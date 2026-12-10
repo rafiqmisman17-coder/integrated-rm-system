@@ -601,3 +601,31 @@ table.keyin .grid-input { width: 108px; min-width: 0; }
 @media (max-width: 760px) { .pbi-cards.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pbi-pagetabs { overflow-x: auto; }
 .pbi-pagetabs a { white-space: nowrap; }
+
+/* ---- Charts by ride (small multiples) ---- */
+.sm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.sm-card { display: block; background: #fff; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,.08); padding: 10px 12px 8px; color: #252423; border-top: 3px solid transparent; }
+.sm-card:hover { text-decoration: none; border-top-color: #f2c811; box-shadow: 0 3px 10px rgba(0,0,0,.12); }
+.sm-head { display: flex; gap: 8px; align-items: baseline; white-space: nowrap; overflow: hidden; }
+.sm-head b { font-size: 14px; }
+.sm-head span { font-size: 12.5px; color: #605e5c; overflow: hidden; text-overflow: ellipsis; }
+.sm-kpi { display: flex; justify-content: space-between; font-size: 12.5px; margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
+.sm-kpi em { font-style: normal; color: #8a8886; }
+.sm-kpi .under { color: #1b64be; font-weight: 600; }
+.sm-kpi .over { color: #a4262c; font-weight: 600; }
+.sm-tick { font-size: 9.5px; fill: #605e5c; }
+.sm-tip { font-size: 10.5px; fill: #252423; font-weight: 600; }
+.sm-eng { font-size: 11px; color: #8a8886; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-bars { display: flex; flex-direction: column; gap: 4px; }
+.ov-row { display: grid; grid-template-columns: 52px 1fr 150px; gap: 10px; align-items: center; color: #252423; padding: 2px 4px; border-radius: 2px; }
+.ov-row:hover { background: #f3f2f1; text-decoration: none; }
+.ov-row .c { font-weight: 600; font-size: 12.5px; }
+.ov-row .bars { display: flex; flex-direction: column; gap: 2px; }
+.ov-row .bars span { display: block; height: 7px; border-radius: 0 2px 2px 0; min-width: 1px; }
+.ov-row .bars .b { background: #f47230; }
+.ov-row .bars .a { background: #257de0; }
+.ov-row .v { font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.ov-row .v em { font-style: normal; font-weight: 600; }
+.ov-row .v .under { color: #1b64be; }
+.ov-row .v .over { color: #a4262c; }
+@media (max-width: 620px) { .ov-row { grid-template-columns: 44px 1fr 112px; } }

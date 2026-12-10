@@ -8,13 +8,14 @@ import { currentYear, inputVal, n0 } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
 import PasteGrid from "@/components/PasteGrid";
 import YearNav from "@/components/YearNav";
+import RideCharts from "@/components/pbi/RideCharts";
 
 export default async function ActualsPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireAuth();
   const sp = await searchParams;
   const years = await listYears();
   const year = Number(sp.year) || currentYear();
-  const view = sp.view === "budget" ? "budget" : "actual";
+  const view = sp.view === "budget" ? "budget" : sp.view === "chart" ? "chart" : "actual";
   const rpt = await reportMonthFor(year);
   const lines = await getLines(year, rpt);
   const rides = lines.filter((l) => l.section === "ride");
@@ -56,22 +57,31 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
 
   return (
     <ReportPage
-      title={<>{view === "budget" ? "Monthly budget" : "Monthly actuals"} {year}</>}
+      title={<>{view === "budget" ? "Monthly budget" : view === "chart" ? "Actual vs budget by ride" : "Monthly actuals"} {year}</>}
       subtitle={
-        view === "budget" ? (
+        view === "chart" ? (
+          <>Each ride&apos;s monthly actual against its phased budget, YTD through {MONTHS[rpt - 1]}.</>
+        ) : view === "budget" ? (
           <>Phased budget by ride and month, read only. To change a budget, use <Link href={`/budget?year=${year}`}>Budget &amp; work scope</Link>.</>
         ) : (
           <>The yellow cells from your Dashboard sheet. Paste a block copied from Excel into any cell and it fills across and down.</>
         )
       }
-      actions={<><YearNav years={years} year={year} base="/actuals" extra={view === "budget" ? "&view=budget" : ""} /></>}
+      actions={<><YearNav years={years} year={year} base="/actuals" extra={view === "actual" ? "" : `&view=${view}`} /></>}
     >
       <nav className="pbi-pagetabs" aria-label="Monthly views">
         <Link href={`/actuals?year=${year}`} className={view === "actual" ? "on" : ""}>Monthly actuals</Link>
         <Link href={`/actuals?year=${year}&view=budget`} className={view === "budget" ? "on" : ""}>Monthly budget <span>read only</span></Link>
+        <Link href={`/actuals?year=${year}&view=chart`} className={view === "chart" ? "on" : ""}>Charts by ride</Link>
       </nav>
 
-      {view === "budget" ? (
+      {view === "chart" ? (
+        <RideCharts
+          year={year}
+          rpt={rpt}
+          lines={rides.map((l) => ({ id: l.id, code: l.code, name: l.name, engineer: l.engineer, budget: l.budget, actual: l.actual }))}
+        />
+      ) : view === "budget" ? (
         <BudgetView lines={lines} year={year} rpt={rpt} />
       ) : !lines.length ? (
         <div className="card">No rides set up yet. <Link href="/upload">Upload your workbook</Link> or add rides in <Link href="/settings">Settings</Link>.</div>
