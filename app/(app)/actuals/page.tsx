@@ -14,6 +14,7 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const years = await listYears();
   const year = Number(sp.year) || currentYear();
+  const view = sp.view === "budget" ? "budget" : "actual";
   const rpt = await reportMonthFor(year);
   const lines = await getLines(year, rpt);
   const rides = lines.filter((l) => l.section === "ride");
@@ -55,12 +56,24 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
 
   return (
     <ReportPage
-      title={<>Monthly actuals {year}</>}
-      subtitle={<>The yellow cells from your Dashboard sheet. Paste a block copied from Excel into any cell and it fills across and down.</>}
-      actions={<><YearNav years={years} year={year} base="/actuals" /></>}
+      title={<>{view === "budget" ? "Monthly budget" : "Monthly actuals"} {year}</>}
+      subtitle={
+        view === "budget" ? (
+          <>Phased budget by ride and month, read only. To change a budget, use <Link href={`/budget?year=${year}`}>Budget &amp; work scope</Link>.</>
+        ) : (
+          <>The yellow cells from your Dashboard sheet. Paste a block copied from Excel into any cell and it fills across and down.</>
+        )
+      }
+      actions={<><YearNav years={years} year={year} base="/actuals" extra={view === "budget" ? "&view=budget" : ""} /></>}
     >
+      <nav className="pbi-pagetabs" aria-label="Monthly views">
+        <Link href={`/actuals?year=${year}`} className={view === "actual" ? "on" : ""}>Monthly actuals</Link>
+        <Link href={`/actuals?year=${year}&view=budget`} className={view === "budget" ? "on" : ""}>Monthly budget <span>read only</span></Link>
+      </nav>
 
-      {!lines.length ? (
+      {view === "budget" ? (
+        <BudgetView lines={lines} year={year} rpt={rpt} />
+      ) : !lines.length ? (
         <div className="card">No rides set up yet. <Link href="/upload">Upload your workbook</Link> or add rides in <Link href="/settings">Settings</Link>.</div>
       ) : (
         <ActionForm action={saveActuals.bind(null, year)} key={year}>
@@ -107,5 +120,65 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
         </ActionForm>
       )}
     </ReportPage>
+  );
+}
+
+function BudgetView({ lines, year, rpt }: { lines: LineRow[]; year: number; rpt: number }) {
+  const rides = lines.filter((l) => l.section === "ride" && (l.fyBudget !== 0 || l.active));
+  const r494 = lines.filter((l) => l.section === "r494");
+  const month = MONTHS.map((_, i) => rides.reduce((s, l) => s + l.budget[i], 0));
+  const fy = month.reduce((a, b) => a + b, 0);
+  const ytd = month.slice(0, rpt).reduce((a, b) => a + b, 0);
+  const maxCell = Math.max(1, ...rides.flatMap((l) => l.budget));
+  const shade = (v: number) => (v > 0 ? { background: `rgba(37,125,224,${(0.05 + 0.35 * Math.sqrt(v / maxCell)).toFixed(3)})` } : undefined);
+  if (!rides.length) return <div className="card">No ride budgets for {year} yet. Set them up in <Link href={`/budget?year=${year}`}>Budget &amp; work scope</Link>.</div>;
+  return (
+    <>
+      <div className="pbi-cards c4">
+        <div className="pbi-card accent"><span>{year} rides budget</span><b>{n0(fy)}</b><em>RM, full year</em></div>
+        <div className="pbi-card"><span>YTD plan to {MONTHS[rpt - 1]}</span><b>{n0(ytd)}</b><em>{fy ? `${Math.round((ytd / fy) * 100)}% of the year's budget` : ""}</em></div>
+        <div className="pbi-card"><span>Biggest month</span><b>{MONTHS[month.indexOf(Math.max(...month))]}</b><em>RM {n0(Math.max(...month))}</em></div>
+        <div className="pbi-card"><span>Remaining after {MONTHS[rpt - 1]}</span><b>{n0(fy - ytd)}</b><em>{12 - rpt} month{12 - rpt === 1 ? "" : "s"} left</em></div>
+      </div>
+      <div className="tablewrap">
+        <table className="budgetview">
+          <thead>
+            <tr>
+              <th className="sticky">Code</th>
+              <th>Ride</th>
+              {MONTHS.map((m, i) => <th key={m} className={`num ${i + 1 === rpt ? "rpt" : ""}`}>{m}</th>)}
+              <th className="num">Total FY</th>
+              <th className="num">YTD plan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rides.map((l) => (
+              <tr key={l.id}>
+                <td className="sticky code"><Link href={`/rides/${l.code}?year=${year}`}>{l.code}</Link></td>
+                <td className="nm" title={l.engineer ? `Engineer in charge: ${l.engineer}` : undefined}>{l.name.match(/\(([^)]+)\)/)?.[1] ?? l.name}</td>
+                {l.budget.map((v, i) => (
+                  <td key={i} className={`num ${i + 1 > rpt ? "future" : ""}`} style={shade(v)}>{v ? n0(v) : <span className="muted">–</span>}</td>
+                ))}
+                <td className="num tot">{n0(l.fyBudget)}</td>
+                <td className="num">{n0(l.ytdPlan)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="grand">
+              <td className="sticky">Total</td>
+              <td>{rides.length} rides</td>
+              {month.map((v, i) => <td key={i} className="num">{n0(v)}</td>)}
+              <td className="num">{n0(fy)}</td>
+              <td className="num">{n0(ytd)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        Darker blue = bigger monthly budget. Grey figures are months after the reporting month ({MONTHS[rpt - 1]}).
+        {r494.length ? ` R&M 494 items (${r494.map((l) => l.code).join(", ")}) have no budget, so they're not listed.` : ""}
+      </p>
+    </>
   );
 }

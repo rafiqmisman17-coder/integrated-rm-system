@@ -583,3 +583,21 @@ table.keyin .grid-input { width: 108px; min-width: 0; }
   .pr-table td.pr-empty { display: block; }
 }
 .pr-table td .pr-st { justify-self: start; }
+
+/* ---- Page tabs (Power BI report page tabs) ---- */
+.pbi-pagetabs { display: flex; gap: 2px; border-bottom: 1px solid #c8c6c4; margin-bottom: 2px; }
+.pbi-pagetabs a { padding: 8px 16px; font-size: 13.5px; font-weight: 600; color: #605e5c; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.pbi-pagetabs a:hover { color: #252423; background: #f3f2f1; text-decoration: none; }
+.pbi-pagetabs a.on { color: #252423; border-bottom-color: #f2c811; background: #fff; }
+.pbi-pagetabs a span { font-size: 11px; font-weight: 600; color: #8a8886; margin-left: 6px; background: #edebe9; padding: 1px 6px; border-radius: 2px; }
+.budgetview { font-size: 12.5px; }
+.budgetview td.nm { white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.budgetview th.rpt { color: #1b64be; }
+.budgetview td.future { color: #8a8886; }
+.budgetview td.tot { font-weight: 700; background: #faf9f8; }
+.budgetview td.num { white-space: nowrap; }
+.budgetview tfoot td { font-weight: 700; border-top: 2px solid #252423; background: #fff; }
+.pbi-cards.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 760px) { .pbi-cards.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pbi-pagetabs { overflow-x: auto; }
+.pbi-pagetabs a { white-space: nowrap; }
