@@ -172,3 +172,50 @@ export async function getCostCentres(year: number) {
     return { ...c, values: v };
   });
 }
+
+export type VarianceNote = { line_id: number; month: number; reason: string; explanation: string; expected: string; impact: string; impact_note: string; updated_at: string };
+
+/** Everything the variance analysis page needs for one year (plus last year's actuals for the LY comparison). */
+export async function getAnalysisData(year: number) {
+  const [lines, ly, items, comments, notes, lyRows] = await Promise.all([
+    q<{ id: number; code: string; name: string; section: "ride" | "r494"; engineer: string; active: boolean }>(
+      `SELECT id, code, name, section, engineer, active FROM lines ORDER BY CASE section WHEN 'ride' THEN 0 ELSE 1 END, sort, code`,
+    ),
+    q<{ line_id: number; month: number; actual: number | null }>(`SELECT line_id, month, actual::float8 AS actual FROM monthly WHERE year=$1`, [year - 1]),
+    q<{ line_id: number; description: string; type: string; planned_month: string; budget: number | null }>(
+      `SELECT line_id, description, type, planned_month, budget::float8 AS budget FROM work_items WHERE year=$1 ORDER BY line_id, seq`,
+      [year],
+    ),
+    q<{ line_id: number; month: number; text: string }>(`SELECT line_id, month, text FROM commentary WHERE year=$1`, [year]),
+    q<VarianceNote>(
+      `SELECT line_id, month, reason, explanation, expected, impact, impact_note, to_char(updated_at AT TIME ZONE 'Asia/Kuala_Lumpur','DD Mon YYYY HH24:MI') AS updated_at
+         FROM variance_notes WHERE year=$1`,
+      [year],
+    ),
+    q<{ n: number }>(`SELECT COUNT(*)::int AS n FROM monthly WHERE year=$1 AND actual IS NOT NULL`, [year - 1]),
+  ]);
+  const monthly = await q<{ line_id: number; month: number; budget: number; actual: number | null }>(
+    `SELECT line_id, month, budget::float8 AS budget, actual::float8 AS actual FROM monthly WHERE year=$1`,
+    [year],
+  );
+  const byLine = new Map<number, { budget: number[]; actual: (number | null)[]; ly: (number | null)[] }>();
+  const get = (id: number) => {
+    if (!byLine.has(id)) byLine.set(id, { budget: Array(12).fill(0), actual: Array(12).fill(null), ly: Array(12).fill(null) });
+    return byLine.get(id)!;
+  };
+  monthly.forEach((m) => {
+    const e = get(m.line_id);
+    e.budget[m.month - 1] = m.budget;
+    e.actual[m.month - 1] = m.actual;
+  });
+  ly.forEach((m) => (get(m.line_id).ly[m.month - 1] = m.actual));
+  return {
+    hasLY: (lyRows[0]?.n ?? 0) > 0,
+    lines: lines
+      .filter((l) => l.active || byLine.has(l.id))
+      .map((l) => ({ ...l, ...(byLine.get(l.id) ?? { budget: Array(12).fill(0), actual: Array(12).fill(null), ly: Array(12).fill(null) }) })),
+    items,
+    comments,
+    notes,
+  };
+}

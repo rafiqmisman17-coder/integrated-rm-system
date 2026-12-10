@@ -334,3 +334,31 @@ export async function saveCommentMonth(lineId: number, year: number, month: numb
   revalidatePath(`/rides`, "layout");
   return { ok: "Saved." };
 }
+
+/** Saves the engineer's explanation of one line's variance for a reporting month. */
+export async function saveVarianceNote(
+  lineId: number,
+  year: number,
+  month: number,
+  note: { reason: string; explanation: string; expected: string; impact: string; impact_note: string },
+): Promise<FormState & { updated_at?: string }> {
+  await requireAuth();
+  if (!Number.isInteger(lineId) || !Number.isInteger(year) || month < 1 || month > 12) return { error: "Invalid ride or month." };
+  const v = (x: unknown, n: number) => String(x ?? "").slice(0, n);
+  const empty = !note.reason && !note.explanation.trim() && !note.expected.trim() && !note.impact && !note.impact_note.trim();
+  if (empty) {
+    await q(`DELETE FROM variance_notes WHERE line_id=$1 AND year=$2 AND month=$3`, [lineId, year, month]);
+    revalidatePath("/analysis");
+    return { ok: "Cleared." };
+  }
+  const r = await q<{ updated_at: string }>(
+    `INSERT INTO variance_notes (line_id, year, month, reason, explanation, expected, impact, impact_note, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now())
+     ON CONFLICT (line_id, year, month) DO UPDATE SET reason=EXCLUDED.reason, explanation=EXCLUDED.explanation,
+       expected=EXCLUDED.expected, impact=EXCLUDED.impact, impact_note=EXCLUDED.impact_note, updated_at=now()
+     RETURNING to_char(updated_at AT TIME ZONE 'Asia/Kuala_Lumpur','DD Mon YYYY HH24:MI') AS updated_at`,
+    [lineId, year, month, v(note.reason, 60), v(note.explanation, 6000), v(note.expected, 80), v(note.impact, 60), v(note.impact_note, 2000)],
+  );
+  revalidatePath("/analysis");
+  return { ok: "Saved.", updated_at: r[0]?.updated_at };
+}

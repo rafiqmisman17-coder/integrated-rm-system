@@ -15,6 +15,7 @@ const ICON: Record<string, React.ReactNode> = {
   breakdown: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5V12l6.5 5.2" /></>,
   upload: <path d="M12 15V4m0 0-4 4m4-4 4 4M4 15v5h16v-5" />,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" /></>,
+  analysis: <><path d="M3.5 20.5h17M6 17v-5M10 17V8M14 17v-3" /><circle cx="17.5" cy="7.5" r="3.2" /><path d="m19.8 9.8 2.2 2.2" /></>,
   chevR: <path d="m9 6 6 6-6 6" />,
   chevL: <path d="m15 6-6 6 6 6" />,
   search: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5.5 5.5" /></>,
@@ -35,6 +36,7 @@ const NAV: { href: string; label: string; icon: string; match: (p: string) => bo
   { href: "/actuals", label: "Monthly actuals", icon: "actuals", match: (p) => p.startsWith("/actuals") },
   { href: "/budget", label: "Budget & work scope", icon: "budget", match: (p) => p.startsWith("/budget") },
   { href: "/breakdown", label: "Cost breakdown", icon: "breakdown", match: (p) => p.startsWith("/breakdown") },
+  { href: "/analysis", label: "Variance analysis", icon: "analysis", match: (p) => p.startsWith("/analysis") },
 ];
 
 function initials(s: string) {

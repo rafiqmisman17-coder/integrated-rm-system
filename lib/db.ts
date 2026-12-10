@@ -77,6 +77,20 @@ CREATE TABLE IF NOT EXISTS cost_centres (
   linked494  BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+-- Engineer explanations of budget variances, per line per reporting month.
+CREATE TABLE IF NOT EXISTS variance_notes (
+  line_id      INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE,
+  year         INTEGER NOT NULL,
+  month        INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  reason       TEXT NOT NULL DEFAULT '',
+  explanation  TEXT NOT NULL DEFAULT '',
+  expected     TEXT NOT NULL DEFAULT '',
+  impact       TEXT NOT NULL DEFAULT '',
+  impact_note  TEXT NOT NULL DEFAULT '',
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (line_id, year, month)
+);
+
 CREATE TABLE IF NOT EXISTS cc_actuals (
   cc_code  TEXT NOT NULL REFERENCES cost_centres(code) ON DELETE CASCADE,
   year     INTEGER NOT NULL,
