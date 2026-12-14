@@ -91,6 +91,24 @@ CREATE TABLE IF NOT EXISTS pr_items (
 );
 CREATE INDEX IF NOT EXISTS pr_items_line_year ON pr_items(line_id, year);
 
+-- Purchase request line items (the PR form: material, qty, cost, PR no., justification) per ride.
+CREATE TABLE IF NOT EXISTS pr_lines (
+  id           SERIAL PRIMARY KEY,
+  line_id      INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE,
+  year         INTEGER NOT NULL,
+  material_no  TEXT NOT NULL DEFAULT '',
+  description  TEXT NOT NULL DEFAULT '',
+  qty          NUMERIC(14,3),
+  uom          TEXT NOT NULL DEFAULT '',
+  stock_bal    TEXT NOT NULL DEFAULT '',
+  unit_cost    NUMERIC(16,2),
+  pr_number    TEXT NOT NULL DEFAULT '',
+  remark       TEXT NOT NULL DEFAULT '',
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pr_lines_line_year ON pr_lines(line_id, year);
+
 -- Engineer explanations of budget variances, per line per reporting month.
 CREATE TABLE IF NOT EXISTS variance_notes (
   line_id      INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE,

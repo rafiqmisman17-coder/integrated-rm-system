@@ -77,7 +77,10 @@ export default function PRTracker({ lineId, year, code, initial }: { lineId: num
               : "No PRs recorded yet"}
           </p>
         </div>
-        <button type="button" className="primary" onClick={() => begin(null)} disabled={editing !== null}>+ Add PR</button>
+        <div className="row" style={{ gap: 6 }}>
+          <a className="btn" href={`/pr?year=${year}&ride=${code}`}>PR form items →</a>
+          <button type="button" className="primary" onClick={() => begin(null)} disabled={editing !== null}>+ Add PR</button>
+        </div>
       </header>
       {msg?.ok && <div className="alert ok" style={{ margin: "0 0 8px" }}>{msg.ok}</div>}
       {msg?.error && <div className="alert err" style={{ margin: "0 0 8px" }}>{msg.error}</div>}

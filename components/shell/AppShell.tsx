@@ -15,6 +15,7 @@ const ICON: Record<string, React.ReactNode> = {
   breakdown: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5V12l6.5 5.2" /></>,
   upload: <path d="M12 15V4m0 0-4 4m4-4 4 4M4 15v5h16v-5" />,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" /></>,
+  pr: <><path d="M6 3.5h9l3.5 3.5v13.5H6z" /><path d="M15 3.5V7h3.5M9 11h6M9 14.5h6M9 18h3.5" /></>,
   analysis: <><path d="M3.5 20.5h17M6 17v-5M10 17V8M14 17v-3" /><circle cx="17.5" cy="7.5" r="3.2" /><path d="m19.8 9.8 2.2 2.2" /></>,
   chevR: <path d="m9 6 6 6-6 6" />,
   chevL: <path d="m15 6-6 6 6 6" />,
@@ -111,7 +112,7 @@ export default function AppShell({
 
   const title =
     NAV.find((n) => n.match(path))?.label ??
-    (path.startsWith("/rides/") ? `Rides › ${currentRide}` : path.startsWith("/upload") ? "Upload Excel" : path.startsWith("/settings") ? "Settings" : "");
+    (path.startsWith("/rides/") ? `Rides › ${currentRide}` : path.startsWith("/upload") ? "Upload Excel" : path.startsWith("/pr") ? "Purchase request" : path.startsWith("/settings") ? "Settings" : "");
 
   return (
     <div className={`ps ${collapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}>
@@ -140,6 +141,9 @@ export default function AppShell({
           <button type="button" data-fly-toggle className={`ps-navbtn ${fly || currentRide ? "on" : ""}`} onClick={() => setFly((f) => !f)} aria-expanded={fly} title="Rides">
             <Icon name="rides" /> <span>Rides</span> <i className="ps-chev"><Icon name={fly ? "chevL" : "chevR"} size={14} /></i>
           </button>
+          <Link href="/pr" className={path.startsWith("/pr") ? "on" : ""} title="Purchase request">
+            <Icon name="pr" /> <span>Purchase request</span>
+          </Link>
           {NAV.slice(1).map((n) => (
             <Link key={n.href} href={n.href} className={n.match(path) ? "on" : ""} title={n.label}>
               <Icon name={n.icon} /> <span>{n.label}</span>

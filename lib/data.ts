@@ -225,3 +225,40 @@ export type PRItem = { id: number; pr_number: string; title: string; status: str
 export async function getPRs(lineId: number, year: number) {
   return q<PRItem>(`SELECT id, pr_number, title, status, po_number FROM pr_items WHERE line_id=$1 AND year=$2 ORDER BY created_at, id`, [lineId, year]);
 }
+
+export type PRLine = {
+  id: number;
+  line_id: number;
+  code: string;
+  material_no: string;
+  description: string;
+  qty: number | null;
+  uom: string;
+  stock_bal: string;
+  unit_cost: number | null;
+  pr_number: string;
+  remark: string;
+};
+
+/** PR form line items for a year, for one ride (lineId) or all rides. */
+export async function getPRLines(year: number, lineId: number | null) {
+  return q<PRLine>(
+    `SELECT p.id, p.line_id, l.code, p.material_no, p.description, p.qty::float8 AS qty, p.uom, p.stock_bal,
+            p.unit_cost::float8 AS unit_cost, p.pr_number, p.remark
+       FROM pr_lines p JOIN lines l ON l.id = p.line_id
+      WHERE p.year = $1 ${lineId ? "AND p.line_id = $2" : ""}
+      ORDER BY ${lineId ? "" : "l.sort, l.code, "}p.created_at, p.id`,
+    lineId ? [year, lineId] : [year],
+  );
+}
+
+/** Status and PO from the ride's PR tracker, keyed by ride id + PR number. */
+export async function getPRStatusMap(year: number) {
+  const rows = await q<{ line_id: number; pr_number: string; status: string; po_number: string }>(
+    `SELECT line_id, pr_number, status, po_number FROM pr_items WHERE year=$1 AND pr_number <> ''`,
+    [year],
+  );
+  const m: Record<string, { status: string; po_number: string }> = {};
+  rows.forEach((r) => (m[`${r.line_id}|${r.pr_number.trim().toUpperCase()}`] = { status: r.status, po_number: r.po_number }));
+  return m;
+}

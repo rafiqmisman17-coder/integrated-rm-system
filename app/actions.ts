@@ -403,3 +403,55 @@ export async function deletePR(lineId: number, id: number): Promise<FormState> {
   revalidatePath("/rides", "layout");
   return { ok: "Deleted." };
 }
+
+/* ---------- Purchase request form line items ---------- */
+
+type PRLineIn = { material_no: string; description: string; qty: string; uom: string; stock_bal: string; unit_cost: string; pr_number: string; remark: string };
+
+export async function savePRLine(
+  lineId: number,
+  year: number,
+  id: number | null,
+  f: PRLineIn,
+): Promise<FormState & { item?: { id: number; qty: number | null; unit_cost: number | null } }> {
+  await requireAuth();
+  const v = (x: unknown, n: number) => String(x ?? "").trim().slice(0, n);
+  const num = (x: string, label: string) => {
+    const t = String(x ?? "").trim();
+    if (!t || t === "-") return null;
+    const n = parseAmount(t);
+    if (n === null || n < 0 || n > 1e12) throw new Error(`${label}: “${t}” is not a number.`);
+    return n;
+  };
+  let qty: number | null, unit: number | null;
+  try {
+    qty = num(f.qty, "Qty");
+    unit = num(f.unit_cost, "Estimated cost / unit");
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const desc = v(f.description, 500);
+  if (!desc && !v(f.material_no, 40)) return { error: "Enter a material number or a description." };
+  const vals = [v(f.material_no, 40), desc, qty, v(f.uom, 20), v(f.stock_bal, 20), unit, v(f.pr_number, 40).toUpperCase(), v(f.remark, 2000)];
+  const rows = id
+    ? await q<{ id: number }>(
+        `UPDATE pr_lines SET material_no=$1, description=$2, qty=$3, uom=$4, stock_bal=$5, unit_cost=$6, pr_number=$7, remark=$8, updated_at=now()
+          WHERE id=$9 AND line_id=$10 RETURNING id`,
+        [...vals, id, lineId],
+      )
+    : await q<{ id: number }>(
+        `INSERT INTO pr_lines (line_id, year, material_no, description, qty, uom, stock_bal, unit_cost, pr_number, remark)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+        [lineId, year, ...vals],
+      );
+  if (!rows.length) return { error: "That item no longer exists. Refresh the page." };
+  revalidatePath("/pr");
+  return { ok: "Saved.", item: { id: rows[0].id, qty, unit_cost: unit } };
+}
+
+export async function deletePRLine(lineId: number, id: number): Promise<FormState> {
+  await requireAuth();
+  await q(`DELETE FROM pr_lines WHERE id=$1 AND line_id=$2`, [id, lineId]);
+  revalidatePath("/pr");
+  return { ok: "Deleted." };
+}
