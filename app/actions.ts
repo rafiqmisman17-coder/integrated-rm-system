@@ -455,3 +455,42 @@ export async function deletePRLine(lineId: number, id: number): Promise<FormStat
   revalidatePath("/pr");
   return { ok: "Deleted." };
 }
+
+/* ---------- Weekly tracking: support-needed items ---------- */
+
+export async function saveWeeklyIssue(
+  id: number | null,
+  weekStartIso: string,
+  f: { line_id: string; issue: string; support: string; owner: string; due: string; status: string },
+): Promise<FormState & { id?: number; closed_week?: string | null }> {
+  await requireAuth();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStartIso)) return { error: "Invalid week." };
+  const v = (x: unknown, n: number) => String(x ?? "").trim().slice(0, n);
+  const status = ["Open", "In progress", "Closed"].includes(f.status) ? f.status : "Open";
+  const issue = v(f.issue, 1000);
+  if (!issue) return { error: "Describe the issue." };
+  const lineId = Number(f.line_id) || null;
+  const closed = status === "Closed" ? weekStartIso : null;
+  const rows = id
+    ? await q<{ id: number; closed_week: string | null }>(
+        `UPDATE weekly_issues SET line_id=$1, issue=$2, support=$3, owner=$4, due=$5, status=$6,
+           closed_week = CASE WHEN $6 = 'Closed' THEN COALESCE(closed_week, $7::date) ELSE NULL END, updated_at=now()
+         WHERE id=$8 RETURNING id, to_char(closed_week,'YYYY-MM-DD') AS closed_week`,
+        [lineId, issue, v(f.support, 1000), v(f.owner, 120), v(f.due, 60), status, weekStartIso, id],
+      )
+    : await q<{ id: number; closed_week: string | null }>(
+        `INSERT INTO weekly_issues (week_start, line_id, issue, support, owner, due, status, closed_week)
+         VALUES ($1::date,$2,$3,$4,$5,$6,$7,$8::date) RETURNING id, to_char(closed_week,'YYYY-MM-DD') AS closed_week`,
+        [weekStartIso, lineId, issue, v(f.support, 1000), v(f.owner, 120), v(f.due, 60), status, closed],
+      );
+  if (!rows.length) return { error: "That item no longer exists. Refresh the page." };
+  revalidatePath("/actuals");
+  return { ok: "Saved.", id: rows[0].id, closed_week: rows[0].closed_week };
+}
+
+export async function deleteWeeklyIssue(id: number): Promise<FormState> {
+  await requireAuth();
+  await q(`DELETE FROM weekly_issues WHERE id=$1`, [id]);
+  revalidatePath("/actuals");
+  return { ok: "Deleted." };
+}

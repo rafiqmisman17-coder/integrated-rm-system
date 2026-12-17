@@ -262,3 +262,17 @@ export async function getPRStatusMap(year: number) {
   rows.forEach((r) => (m[`${r.line_id}|${r.pr_number.trim().toUpperCase()}`] = { status: r.status, po_number: r.po_number }));
   return m;
 }
+
+export type WeeklyIssue = { id: number; week_start: string; line_id: number | null; code: string | null; issue: string; support: string; owner: string; due: string; status: string; closed_week: string | null };
+
+/** Items raised this week, plus older items still open, plus items closed this week. */
+export async function getWeeklyIssues(weekStart: string) {
+  return q<WeeklyIssue>(
+    `SELECT w.id, to_char(w.week_start,'YYYY-MM-DD') AS week_start, w.line_id, l.code, w.issue, w.support, w.owner, w.due, w.status,
+            to_char(w.closed_week,'YYYY-MM-DD') AS closed_week
+       FROM weekly_issues w LEFT JOIN lines l ON l.id = w.line_id
+      WHERE w.week_start <= $1::date AND (w.status <> 'Closed' OR w.closed_week >= $1::date)
+      ORDER BY CASE w.status WHEN 'Closed' THEN 1 ELSE 0 END, w.week_start, w.id`,
+    [weekStart],
+  );
+}

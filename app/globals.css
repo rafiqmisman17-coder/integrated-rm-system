@@ -235,7 +235,7 @@ table.keyin .grid-input { width: 108px; min-width: 0; }
 .pbi-grid { display: grid; gap: 12px; }
 .pbi-grid.g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pbi-grid.g-3 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); }
-@media (max-width: 1100px) { .pbi-grid.g-2, .pbi-grid.g-3 { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .pbi-grid.g-2, .pbi-grid.g-3 { grid-template-columns: minmax(0, 1fr); } }
 .pbi-visual { background: #fff; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,.08); padding: 10px 12px 12px; position: relative; min-width: 0; }
 .pbi-visual > header { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .pbi-visual h3 { font-size: 14px; font-weight: 600; margin: 0; color: #252423; }
@@ -702,3 +702,47 @@ table.keyin .grid-input { width: 108px; min-width: 0; }
 .prf-table th.desc { min-width: 170px; }
 .prf-table { min-width: 1040px; }
 @media (max-width: 760px) { .prf-table { min-width: 0; } .prf-table th.money, .prf-table td.money, .prf-table td.rem { min-width: 0; } }
+
+/* ---- Weekly tracking ---- */
+.wk-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; background: #fff; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,.08); padding: 10px 12px; }
+.wk-nav .grow { flex: 1; }
+.wk-label { display: flex; align-items: baseline; gap: 8px; padding: 0 6px; }
+.wk-label b { font-size: 20px; }
+.wk-label span { color: #605e5c; font-size: 13px; }
+.wk-label em { font-style: normal; font-size: 11.5px; font-weight: 700; background: #f2c811; color: #252423; padding: 1px 7px; border-radius: 2px; }
+.wk-headline { font-size: 15px; font-weight: 600; border-left: 4px solid #252423; padding: 6px 12px; margin: 0 0 10px; background: #faf9f8; }
+.wk-drivers { display: flex; flex-direction: column; gap: 12px; }
+.wk-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.wk-table td, .wk-table th { padding: 6px 8px; border-bottom: 1px solid #edebe9; text-align: left; }
+.wk-table th { border-bottom: 2px solid #252423; font-size: 12px; position: static; background: #fff; }
+.wk-table td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wk-table td.under { color: #1b64be; }
+.wk-table td.eng { color: #605e5c; font-size: 12px; }
+small.since { display: inline-block; margin-left: 6px; font-size: 11px; color: #8a8886; font-weight: 600; }
+.pr-table.wk-edit textarea { width: 100%; min-width: 160px; font-size: 13px; border-radius: 2px; border: 1px solid #8a8886; }
+.pr-st.pend { background: #fff4ce; color: #7a5a00; }
+
+/* Present mode: full screen, one slide at a time */
+body.presenting .ps-top, body.presenting .ps-nav, body.presenting .ps-fly, body.presenting .pbi-titlebar, body.presenting .pbi-pagetabs { display: none !important; }
+body.presenting .ps-main { padding: 0 !important; }
+body.presenting .pbi { margin: 0 !important; padding: 0 !important; background: #252423 !important; }
+.pz { position: fixed; inset: 0; z-index: 100; background: #252423; display: flex; flex-direction: column; }
+.pz-bar { display: flex; align-items: center; gap: 10px; padding: 8px 16px; color: #c8c6c4; font-size: 13px; }
+.pz-bar b { color: #fff; flex: 1; }
+.pz-bar button { background: #3b3a39; color: #fff; border-color: #605e5c; padding: 5px 12px; }
+.pz-slide { flex: 1; margin: 0 16px 16px; background: #f3f2f1; border-radius: 4px; padding: 24px 32px; overflow: auto; }
+.pz-slide h3 { font-family: "Segoe UI Light", "Segoe UI", sans-serif; font-weight: 300; font-size: 34px; margin: 0 0 14px; color: #252423; }
+.pz-slide .pbi-card > b { font-size: 34px; }
+.pz-slide .wk-headline { font-size: 19px; }
+.pz-slide .wk-table { font-size: 16px; }
+.pz-title { height: 100%; display: flex; flex-direction: column; justify-content: center; background: #252423; color: #fff; margin: -24px -32px; padding: 40px 60px; border-radius: 4px; }
+.pz-title h1 { font-family: "Segoe UI Light", "Segoe UI", sans-serif; font-weight: 300; font-size: 56px; color: #fff; margin: 0; }
+.pz-title h2 { color: #f2c811; font-weight: 600; font-size: 28px; margin: 8px 0 18px; }
+.pz-title p { color: #c8c6c4; font-size: 17px; margin: 0; }
+.pz-title .bar { width: 90px; height: 6px; background: #f2c811; margin-bottom: 18px; }
+@media (max-width: 760px) { .wk-nav .grow { display: none; } .pz-slide { padding: 14px; } .pz-slide h3 { font-size: 24px; } .pz-title h1 { font-size: 34px; } }
+@media (max-width: 760px) {
+  .wk-table td.eng, .wk-drivers .wk-table td.muted { display: none; }
+  .wk-label { flex-wrap: wrap; }
+  .wk-nav > button { flex: 1; }
+}

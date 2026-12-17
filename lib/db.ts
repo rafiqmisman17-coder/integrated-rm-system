@@ -109,6 +109,22 @@ CREATE TABLE IF NOT EXISTS pr_lines (
 );
 CREATE INDEX IF NOT EXISTS pr_lines_line_year ON pr_lines(line_id, year);
 
+-- Weekly "support needed" items (weeks run Saturday to Friday). Open items carry forward until closed.
+CREATE TABLE IF NOT EXISTS weekly_issues (
+  id          SERIAL PRIMARY KEY,
+  week_start  DATE NOT NULL,
+  line_id     INTEGER REFERENCES lines(id) ON DELETE SET NULL,
+  issue       TEXT NOT NULL DEFAULT '',
+  support     TEXT NOT NULL DEFAULT '',
+  owner       TEXT NOT NULL DEFAULT '',
+  due         TEXT NOT NULL DEFAULT '',
+  status      TEXT NOT NULL DEFAULT 'Open',
+  closed_week DATE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS weekly_issues_week ON weekly_issues(week_start);
+
 -- Engineer explanations of budget variances, per line per reporting month.
 CREATE TABLE IF NOT EXISTS variance_notes (
   line_id      INTEGER NOT NULL REFERENCES lines(id) ON DELETE CASCADE,

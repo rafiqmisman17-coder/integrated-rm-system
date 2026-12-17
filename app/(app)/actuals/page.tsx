@@ -1,10 +1,12 @@
 import Link from "next/link";
 import ReportPage from "@/components/pbi/ReportPage";
 import { requireAuth } from "@/lib/auth";
-import { getLines, listYears, reportMonthFor, totals, type LineRow } from "@/lib/data";
+import { getLines, getWeeklyIssues, listYears, reportMonthFor, totals, type LineRow } from "@/lib/data";
 import { saveActuals } from "@/app/actions";
 import { MONTHS } from "@/lib/constants";
-import { currentYear, inputVal, n0 } from "@/lib/format";
+import { currentYear, inputVal, n0, todayISO } from "@/lib/format";
+import { weekStart } from "@/lib/week";
+import WeeklyTracking from "@/components/pbi/WeeklyTracking";
 import ActionForm from "@/components/ActionForm";
 import PasteGrid from "@/components/PasteGrid";
 import YearNav from "@/components/YearNav";
@@ -15,7 +17,10 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const years = await listYears();
   const year = Number(sp.year) || currentYear();
-  const view = sp.view === "budget" ? "budget" : sp.view === "chart" ? "chart" : "actual";
+  const view = sp.view === "budget" ? "budget" : sp.view === "chart" ? "chart" : sp.view === "week" ? "week" : "actual";
+  const today = todayISO();
+  const week = weekStart(/^\d{4}-\d{2}-\d{2}$/.test(sp.week ?? "") ? sp.week : today);
+  const issues = view === "week" ? await getWeeklyIssues(week) : [];
   const rpt = await reportMonthFor(year);
   const lines = await getLines(year, rpt);
   const rides = lines.filter((l) => l.section === "ride");
@@ -57,9 +62,11 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
 
   return (
     <ReportPage
-      title={<>{view === "budget" ? "Monthly budget" : view === "chart" ? "Actual vs budget by ride" : "Monthly actuals"} {year}</>}
+      title={view === "week" ? <>Weekly tracking</> : <>{view === "budget" ? "Monthly budget" : view === "chart" ? "Actual vs budget by ride" : "Monthly actuals"} {year}</>}
       subtitle={
-        view === "chart" ? (
+        view === "week" ? (
+          <>Saturday–Friday weeks for the weekly meeting: budget snapshot and the issues that need management support.</>
+        ) : view === "chart" ? (
           <>Each ride&apos;s monthly actual against its phased budget, YTD through {MONTHS[rpt - 1]}.</>
         ) : view === "budget" ? (
           <>Phased budget by ride and month, read only. To change a budget, use <Link href={`/budget?year=${year}`}>Budget &amp; work scope</Link>.</>
@@ -73,9 +80,20 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
         <Link href={`/actuals?year=${year}`} className={view === "actual" ? "on" : ""}>Monthly actuals</Link>
         <Link href={`/actuals?year=${year}&view=budget`} className={view === "budget" ? "on" : ""}>Monthly budget <span>read only</span></Link>
         <Link href={`/actuals?year=${year}&view=chart`} className={view === "chart" ? "on" : ""}>Charts by ride</Link>
+        <Link href={`/actuals?year=${year}&view=week`} className={view === "week" ? "on" : ""}>Weekly tracking <span>Sat–Fri</span></Link>
       </nav>
 
-      {view === "chart" ? (
+      {view === "week" ? (
+        <WeeklyTracking
+          key={week}
+          year={year}
+          rpt={rpt}
+          week={week}
+          today={today}
+          issues={issues}
+          lines={lines.map((l) => ({ id: l.id, code: l.code, name: l.name, section: l.section, engineer: l.engineer, budget: l.budget, actual: l.actual }))}
+        />
+      ) : view === "chart" ? (
         <RideCharts
           year={year}
           rpt={rpt}
