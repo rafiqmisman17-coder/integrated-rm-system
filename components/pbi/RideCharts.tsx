@@ -45,6 +45,7 @@ function Mini({ l, rpt, mode, top, year }: { l: L; rpt: number; mode: "monthly" 
   const ytdB = l.budget.slice(0, rpt).reduce((s, v) => s + v, 0);
   const ytdA = act.slice(0, rpt).reduce((s, v) => s + v, 0);
   const diff = ytdA - ytdB;
+  const fyB = l.budget.reduce((s, v) => s + v, 0);
   const lastA = Math.max(0, ...has.map((h, i) => (h ? i + 1 : 0)));
   return (
     <Link href={`/rides/${l.code}?year=${year}`} className="sm-card" title={`Open ${l.code}`}>
@@ -54,8 +55,8 @@ function Mini({ l, rpt, mode, top, year }: { l: L; rpt: number; mode: "monthly" 
       </div>
       <div className="sm-kpi">
         <span>YTD {short(ytdA)} <em>of {short(ytdB)}</em></span>
-        <span className={diff > 0 ? "over" : "under"} title="Utilization: YTD actual ÷ YTD budget">
-          {ytdB ? `${Math.round((ytdA / ytdB) * 100)}% used` : diff > 0 ? "No budget" : "–"}
+        <span className={fyB && ytdA > fyB ? "over" : "under"} title="Utilization: YTD actual ÷ full-year budget">
+          {fyB ? `${Math.round((ytdA / fyB) * 100)}% used` : diff > 0 ? "No budget" : "–"}
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${l.code} budget vs actual`} onMouseLeave={() => setHover(null)}>
@@ -115,7 +116,7 @@ export default function RideCharts({ lines, rpt, year }: { lines: L[]; rpt: numb
       })
       .filter((r) => r.fy !== 0 || r.ytdA !== 0);
     if (sort === "var") r.sort((a, b) => a.ytdA - a.ytdB - (b.ytdA - b.ytdB));
-    if (sort === "util") r.sort((a, b) => (a.ytdB ? a.ytdA / a.ytdB : 9) - (b.ytdB ? b.ytdA / b.ytdB : 9));
+    if (sort === "util") r.sort((a, b) => (a.fy ? a.ytdA / a.fy : 9) - (b.fy ? b.ytdA / b.fy : 9));
     if (sort === "budget") r.sort((a, b) => b.fy - a.fy);
     return r;
   }, [lines, rpt, sort]);
@@ -135,6 +136,7 @@ export default function RideCharts({ lines, rpt, year }: { lines: L[]; rpt: numb
   // Overview: YTD plan vs actual per ride, paired horizontal bars.
   const maxYtd = Math.max(1, ...rows.map((r) => Math.max(r.ytdB, r.ytdA)));
   const total = rows.reduce((s, r) => ({ b: s.b + r.ytdB, a: s.a + r.ytdA }), { b: 0, a: 0 });
+  const totalFy = rows.reduce((s, r) => s + r.fy, 0);
 
   return (
     <>
@@ -172,12 +174,12 @@ export default function RideCharts({ lines, rpt, year }: { lines: L[]; rpt: numb
         <header>
           <div>
             <h3>YTD {MONTHS[rpt - 1]} actual vs plan by ride (RM)</h3>
-            <p>Total: actual {n0(total.a)} vs plan {n0(total.b)}{total.b ? ` · ${Math.round((total.a / total.b) * 100)}% utilized` : ""} · % = YTD actual ÷ YTD plan</p>
+            <p>Total: actual {n0(total.a)} vs plan {n0(total.b)}{totalFy ? ` · ${Math.round((total.a / totalFy) * 100)}% utilized` : ""} · % = utilization (YTD actual ÷ full-year budget), same as Dashboard</p>
           </div>
         </header>
         <div className="ov-bars">
-          {rows.map(({ l, ytdB, ytdA }) => (
-            <Link key={l.id} href={`/rides/${l.code}?year=${year}`} className="ov-row" title={`${l.code}: actual ${n0(ytdA)} vs plan ${n0(ytdB)}`}>
+          {rows.map(({ l, ytdB, ytdA, fy }) => (
+            <Link key={l.id} href={`/rides/${l.code}?year=${year}`} className="ov-row" title={`${l.code}: actual ${n0(ytdA)} vs YTD plan ${n0(ytdB)} · full-year budget ${n0(fy)}`}>
               <span className="c">{l.code}</span>
               <span className="bars">
                 <span className="b" style={{ width: `${(ytdB / maxYtd) * 100}%` }} />
@@ -185,7 +187,7 @@ export default function RideCharts({ lines, rpt, year }: { lines: L[]; rpt: numb
               </span>
               <span className="v">
                 {short(ytdA)} / {short(ytdB)}
-                <em className={ytdA > ytdB ? "over" : "under"}>{ytdB ? ` ${Math.round((ytdA / ytdB) * 100)}%` : ""}</em>
+                <em className={fy && ytdA > fy ? "over" : "under"} title="Utilization: YTD actual ÷ full-year budget">{fy ? ` · ${Math.round((ytdA / fy) * 100)}% used` : ""}</em>
               </span>
             </Link>
           ))}
