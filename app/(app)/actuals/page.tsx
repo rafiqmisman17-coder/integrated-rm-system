@@ -1,12 +1,13 @@
 import Link from "next/link";
 import ReportPage from "@/components/pbi/ReportPage";
 import { requireAuth } from "@/lib/auth";
-import { getLines, getWeeklyIssues, listYears, reportMonthFor, totals, type LineRow } from "@/lib/data";
+import { getGeneralSpares, getLines, getWeeklyIssues, listYears, reportMonthFor, totals, type LineRow } from "@/lib/data";
 import { saveActuals } from "@/app/actions";
 import { MONTHS } from "@/lib/constants";
 import { currentYear, inputVal, n0, todayISO } from "@/lib/format";
 import { weekStart } from "@/lib/week";
 import WeeklyTracking from "@/components/pbi/WeeklyTracking";
+import SparesView from "@/components/pbi/SparesView";
 import ActionForm from "@/components/ActionForm";
 import PasteGrid from "@/components/PasteGrid";
 import YearNav from "@/components/YearNav";
@@ -17,10 +18,11 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const years = await listYears();
   const year = Number(sp.year) || currentYear();
-  const view = sp.view === "budget" ? "budget" : sp.view === "chart" ? "chart" : sp.view === "week" ? "week" : "actual";
+  const view = sp.view === "budget" ? "budget" : sp.view === "chart" ? "chart" : sp.view === "week" ? "week" : sp.view === "spares" ? "spares" : "actual";
   const today = todayISO();
   const week = weekStart(/^\d{4}-\d{2}-\d{2}$/.test(sp.week ?? "") ? sp.week : today);
   const issues = view === "week" ? await getWeeklyIssues(week) : [];
+  const spares = view === "spares" ? await getGeneralSpares(year) : [];
   const rpt = await reportMonthFor(year);
   const lines = await getLines(year, rpt);
   const rides = lines.filter((l) => l.section === "ride");
@@ -62,9 +64,11 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
 
   return (
     <ReportPage
-      title={view === "week" ? <>Weekly tracking</> : <>{view === "budget" ? "Monthly budget" : view === "chart" ? "Actual vs budget by ride" : "Monthly actuals"} {year}</>}
+      title={view === "week" ? <>Weekly tracking</> : view === "spares" ? <>General M&amp;E Spare Parts {year}</> : <>{view === "budget" ? "Monthly budget" : view === "chart" ? "Actual vs budget by ride" : "Monthly actuals"} {year}</>}
       subtitle={
-        view === "week" ? (
+        view === "spares" ? (
+          <>The General M&amp;E Spare Parts line from every ride&apos;s work scope, in one list. View only.</>
+        ) : view === "week" ? (
           <>Saturday–Friday weeks for the weekly meeting: budget snapshot and the issues that need management support.</>
         ) : view === "chart" ? (
           <>Each ride&apos;s monthly actual against its phased budget, YTD through {MONTHS[rpt - 1]}.</>
@@ -81,9 +85,12 @@ export default async function ActualsPage({ searchParams }: { searchParams: Prom
         <Link href={`/actuals?year=${year}&view=budget`} className={view === "budget" ? "on" : ""}>Monthly budget <span>read only</span></Link>
         <Link href={`/actuals?year=${year}&view=chart`} className={view === "chart" ? "on" : ""}>Charts by ride</Link>
         <Link href={`/actuals?year=${year}&view=week`} className={view === "week" ? "on" : ""}>Weekly tracking <span>Sat–Fri</span></Link>
+        <Link href={`/actuals?year=${year}&view=spares`} className={view === "spares" ? "on" : ""}>General M&amp;E Spare Parts <span>view only</span></Link>
       </nav>
 
-      {view === "week" ? (
+      {view === "spares" ? (
+        <SparesView items={spares} lines={lines} year={year} />
+      ) : view === "week" ? (
         <WeeklyTracking
           key={week}
           year={year}

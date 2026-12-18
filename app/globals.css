@@ -746,3 +746,24 @@ body.presenting .pbi { margin: 0 !important; padding: 0 !important; background: 
   .wk-label { flex-wrap: wrap; }
   .wk-nav > button { flex: 1; }
 }
+
+/* ---- General M&E spare parts (read only) ---- */
+.sp-wrap { overflow-x: auto; }
+.sp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sp-table th { text-align: left; font-size: 12px; font-weight: 600; border-bottom: 2px solid #252423; padding: 6px 8px; white-space: nowrap; background: #fff; }
+.sp-table td { padding: 7px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; }
+.sp-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sp-table td.ride, .sp-table td:nth-child(4), .sp-table td:nth-child(5) { white-space: nowrap; }
+.sp-table td.ride small { display: block; color: #605e5c; font-size: 11.5px; }
+.sp-table td.eng { color: #605e5c; font-size: 12px; min-width: 130px; }
+.sp-table td.amt { min-width: 120px; }
+.sp-bar { display: block; height: 6px; margin-top: 4px; background: #f3f2f1; border-radius: 0 3px 3px 0; }
+.sp-bar i { display: block; height: 100%; background: #f47230; border-radius: 0 3px 3px 0; }
+.sp-table td.just { min-width: 260px; max-width: 480px; color: #323130; }
+.sp-table details summary { cursor: pointer; list-style: none; }
+.sp-table details summary::-webkit-details-marker { display: none; }
+.sp-table details summary::after { content: " ▸ more"; color: #1b64be; font-size: 11.5px; }
+.sp-table details[open] summary::after { content: " ▾ less"; }
+.sp-table details div { white-space: pre-line; margin-top: 4px; color: #605e5c; }
+.sp-table tfoot td { border-top: 2px solid #252423; border-bottom: none; }
+@media (max-width: 760px) { .sp-table td.eng, .sp-table th:nth-child(2), .sp-table td:nth-child(3), .sp-table th:nth-child(3), .sp-table td:nth-child(4), .sp-table th:nth-child(4) { display: none; } }

@@ -276,3 +276,17 @@ export async function getWeeklyIssues(weekStart: string) {
     [weekStart],
   );
 }
+
+export type SpareItem = { line_id: number; code: string; name: string; engineer: string; type: string; qty: string; planned_month: string; gl: string; budget: number | null; budget_text: string; justification: string };
+
+/** "General M&E Spare Parts" work-scope rows across all rides for a year (read only). */
+export async function getGeneralSpares(year: number) {
+  return q<SpareItem>(
+    `SELECT l.id AS line_id, l.code, l.name, l.engineer, w.type, w.qty, w.planned_month, w.gl,
+            w.budget::float8 AS budget, w.budget_text, w.justification
+       FROM work_items w JOIN lines l ON l.id = w.line_id
+      WHERE w.year = $1 AND lower(regexp_replace(w.description, '\\s+', ' ', 'g')) LIKE 'general m&e spare part%'
+      ORDER BY l.sort, w.seq, w.id`,
+    [year],
+  );
+}
