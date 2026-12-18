@@ -54,8 +54,8 @@ function Mini({ l, rpt, mode, top, year }: { l: L; rpt: number; mode: "monthly" 
       </div>
       <div className="sm-kpi">
         <span>YTD {short(ytdA)} <em>of {short(ytdB)}</em></span>
-        <span className={diff > 0 ? "over" : "under"}>
-          {ytdB ? `${diff > 0 ? "▲" : "▼"} ${Math.abs(Math.round((diff / ytdB) * 100))}%` : diff > 0 ? "No budget" : "–"}
+        <span className={diff > 0 ? "over" : "under"} title="Utilization: YTD actual ÷ YTD budget">
+          {ytdB ? `${Math.round((ytdA / ytdB) * 100)}% used` : diff > 0 ? "No budget" : "–"}
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${l.code} budget vs actual`} onMouseLeave={() => setHover(null)}>
@@ -104,7 +104,7 @@ function Mini({ l, rpt, mode, top, year }: { l: L; rpt: number; mode: "monthly" 
 export default function RideCharts({ lines, rpt, year }: { lines: L[]; rpt: number; year: number }) {
   const [mode, setMode] = useState<"monthly" | "cumulative">("monthly");
   const [scale, setScale] = useState<"own" | "shared">("own");
-  const [sort, setSort] = useState<"var" | "budget" | "code">("var");
+  const [sort, setSort] = useState<"var" | "util" | "budget" | "code">("var");
 
   const rows = useMemo(() => {
     const r = lines
@@ -115,6 +115,7 @@ export default function RideCharts({ lines, rpt, year }: { lines: L[]; rpt: numb
       })
       .filter((r) => r.fy !== 0 || r.ytdA !== 0);
     if (sort === "var") r.sort((a, b) => a.ytdA - a.ytdB - (b.ytdA - b.ytdB));
+    if (sort === "util") r.sort((a, b) => (a.ytdB ? a.ytdA / a.ytdB : 9) - (b.ytdB ? b.ytdA / b.ytdB : 9));
     if (sort === "budget") r.sort((a, b) => b.fy - a.fy);
     return r;
   }, [lines, rpt, sort]);
@@ -156,6 +157,7 @@ export default function RideCharts({ lines, rpt, year }: { lines: L[]; rpt: numb
           <span>Order</span>
           <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
             <option value="var">Most under budget first</option>
+            <option value="util">Lowest utilization first</option>
             <option value="budget">Biggest budget first</option>
             <option value="code">As in the tracker</option>
           </select>
@@ -170,7 +172,7 @@ export default function RideCharts({ lines, rpt, year }: { lines: L[]; rpt: numb
         <header>
           <div>
             <h3>YTD {MONTHS[rpt - 1]} actual vs plan by ride (RM)</h3>
-            <p>Total: actual {n0(total.a)} vs plan {n0(total.b)} · {total.b ? `${Math.round(((total.a - total.b) / total.b) * 100)}%` : ""}</p>
+            <p>Total: actual {n0(total.a)} vs plan {n0(total.b)}{total.b ? ` · ${Math.round((total.a / total.b) * 100)}% utilized` : ""} · % = YTD actual ÷ YTD plan</p>
           </div>
         </header>
         <div className="ov-bars">
@@ -183,7 +185,7 @@ export default function RideCharts({ lines, rpt, year }: { lines: L[]; rpt: numb
               </span>
               <span className="v">
                 {short(ytdA)} / {short(ytdB)}
-                <em className={ytdA > ytdB ? "over" : "under"}>{ytdB ? ` ${ytdA > ytdB ? "+" : ""}${Math.round(((ytdA - ytdB) / ytdB) * 100)}%` : ""}</em>
+                <em className={ytdA > ytdB ? "over" : "under"}>{ytdB ? ` ${Math.round((ytdA / ytdB) * 100)}%` : ""}</em>
               </span>
             </Link>
           ))}
